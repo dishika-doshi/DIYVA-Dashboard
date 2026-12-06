@@ -1,0 +1,133 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+/* DIYPrefab auth screens — scoped under .auth-root so nothing leaks into the dashboard. */
+.auth-root {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.auth-root input:focus,
+.auth-root select:focus {
+  box-shadow: none;
+}
+
+.auth-root input:-webkit-autofill,
+.auth-root input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0f172a;
+  transition: background-color 9999s ease-out 0s;
+  box-shadow: 0 0 0 1000px #fff inset;
+}
+
+/* Very soft, slow background glows */
+.auth-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(110px);
+  will-change: transform;
+}
+@keyframes auth-float-a {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(40px, 30px, 0) scale(1.08); }
+}
+@keyframes auth-float-b {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-44px, -26px, 0) scale(1.1); }
+}
+.auth-orb-a { animation: auth-float-a 22s ease-in-out infinite; }
+.auth-orb-b { animation: auth-float-b 28s ease-in-out infinite; }
+
+/* Faint blueprint grid */
+.auth-grid-fine {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+  animation: auth-grid-pan 40s linear infinite;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 15%, transparent 75%);
+  mask-image: radial-gradient(ellipse at 50% 45%, #000 15%, transparent 75%);
+}
+
+/* Thin accent line on top of the card */
+.auth-gradient-line {
+  background-image: linear-gradient(90deg, #0072ff, #38bdf8, #0072ff);
+  background-size: 200% 100%;
+  animation: auth-gradient-x 8s linear infinite;
+}
+@keyframes auth-gradient-x {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+.auth-shake { animation: auth-shake 0.45s ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-root *,
+  .auth-root *::before,
+  .auth-root *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------- Background motion ---------- */
+@keyframes auth-grid-pan {
+  to { background-position: 40px 40px; }
+}
+
+/* Light pulse travelling along the steel frame */
+@keyframes auth-flow {
+  from { stroke-dashoffset: 900; }
+  to { stroke-dashoffset: 0; }
+}
+.auth-flow {
+  stroke-dasharray: 90 810;
+  opacity: 0.55;
+  animation: auth-flow 6s linear infinite;
+}
+
+/* Soft ring pulsing from each frame joint */
+@keyframes auth-ring {
+  0% { transform: scale(1); opacity: 0.4; }
+  100% { transform: scale(3); opacity: 0; }
+}
+.auth-node-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: auth-ring 3.4s ease-out infinite;
+}
+
+/* Tiny dots drifting upward */
+@keyframes auth-rise {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  12% { opacity: 0.55; }
+  88% { opacity: 0.4; }
+  100% { transform: translate3d(24px, -105vh, 0); opacity: 0; }
+}
+.auth-particle {
+  position: absolute;
+  bottom: -10px;
+  border-radius: 9999px;
+  background: rgba(147, 197, 253, 0.7);
+  animation: auth-rise linear infinite;
+}
+
+/* Slow horizontal scan line */
+@keyframes auth-scan {
+  0% { transform: translateY(-10vh); opacity: 0; }
+  10%, 90% { opacity: 1; }
+  100% { transform: translateY(110vh); opacity: 0; }
+}
+.auth-scan {
+  top: 0;
+  height: 120px;
+  background: linear-gradient(180deg, transparent, rgba(56, 189, 248, 0.05), transparent);
+  animation: auth-scan 14s ease-in-out infinite;
+}

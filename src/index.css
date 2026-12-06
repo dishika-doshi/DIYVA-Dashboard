@@ -1,0 +1,294 @@
+/* src/index.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .tw-animate-fadeIn {
+    animation: fadeIn 0.3s ease-out;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f9fafb;
+  }
+
+  input:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(0, 170, 255, 0.2);
+  }
+
+  button,
+  a {
+    transition: all 0.2s ease;
+  }
+
+  .tw-bg-gradient-to-r {
+    background-size: cover;
+    background-position: center;
+  }
+}
+
+
+@keyframes grow {
+  from {
+    transform: scale(0.95);
+    opacity: 0.6;
+  }
+
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-\[grow_0\.2s\] {
+  animation: grow 0.2s;
+}
+
+.animate-\[fadeIn_0\.15s\] {
+  animation: fadeIn 0.15s;
+}
+
+
+/* body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: #f9fafb;
+} */
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c5c5c5;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a8a8a8;
+}
+/* =====================================================================
+   DIY-VA Engineering — Premium Design System (merged from ZIP 2)
+===================================================================== */
+:root {
+  --bg: #f3f5fb;
+  --surface: #ffffff;
+  --surface-2: #f6f8fc;
+  --surface-3: #edf1f8;
+  --line: #e3e8f1;
+  --line-strong: #d2dae8;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-3: #7b879b;
+  --brand: #0a6cff;
+  --brand-soft: rgba(10,108,255,0.08);
+  --brand-ring: rgba(10,108,255,0.16);
+  --ok: #16a34a;
+  --ok-soft: rgba(22,163,74,0.1);
+  --warn: #d97706;
+  --warn-soft: rgba(217,119,6,0.12);
+  --bad: #dc2626;
+  --bad-soft: rgba(220,38,38,0.09);
+  --shadow-card: 0 1px 2px rgba(16,24,40,0.04), 0 14px 32px -18px rgba(16,24,40,0.14);
+  --shadow-pop: 0 24px 60px -20px rgba(16,24,40,0.3);
+  --sidebar-w: 240px;
+  --sidebar-w-collapsed: 64px;
+  --header-h: 60px;
+}
+.dark {
+  --bg: #0a1120;
+  --surface: #111a2d;
+  --surface-2: #0d1525;
+  --surface-3: #17223a;
+  --line: rgba(255,255,255,0.08);
+  --line-strong: rgba(255,255,255,0.14);
+  --text: #eaf0fa;
+  --text-2: #b3bfd4;
+  --text-3: #7f8da8;
+  --brand: #4aa3ff;
+  --brand-soft: rgba(74,163,255,0.14);
+  --brand-ring: rgba(74,163,255,0.25);
+  --ok: #4ade80;
+  --ok-soft: rgba(74,222,128,0.12);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251,191,36,0.13);
+  --bad: #f87171;
+  --bad-soft: rgba(248,113,113,0.12);
+  --shadow-card: 0 1px 0 rgba(255,255,255,0.03) inset, 0 18px 40px -22px rgba(0,0,0,0.7);
+}
+
+/* Base overrides */
+body { background: var(--bg) !important; color: var(--text); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+/* Page animation */
+@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.page-enter { animation: pageIn 0.4s cubic-bezier(0.22,1,0.36,1) both; }
+
+/* Shimmer skeleton */
+@keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 50%, var(--surface-3) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 8px;
+}
+
+/* Cards */
+.dx-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-card); }
+.dx-soft { background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px; }
+
+/* Buttons */
+.dx-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 44px; padding: 0 20px; border-radius: 12px; font-size: 14px; font-weight: 600;
+  white-space: nowrap; cursor: pointer; border: 1px solid transparent;
+  transition: transform 0.18s, box-shadow 0.22s, background-color 0.18s, opacity 0.18s;
+}
+.dx-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.dx-btn-primary {
+  color: #fff;
+  background: linear-gradient(135deg,#0a6cff 0%,#2ea0ff 100%);
+  box-shadow: 0 10px 22px -12px rgba(10,108,255,0.7), inset 0 1px 0 rgba(255,255,255,0.22);
+}
+.dx-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 28px -12px rgba(10,108,255,0.85); }
+.dx-btn-ghost { color: var(--text-2); background: var(--surface); border-color: var(--line-strong); }
+.dx-btn-ghost:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
+.dx-btn-ok { color:#fff; background: linear-gradient(135deg,#15924a 0%,#22b85f 100%); box-shadow: 0 10px 22px -12px rgba(22,163,74,0.65); }
+.dx-btn-ok:hover:not(:disabled) { transform: translateY(-1px); }
+.dx-btn-warn { color:#fff; background: linear-gradient(135deg,#b45309 0%,#f59e0b 100%); box-shadow: 0 10px 22px -12px rgba(180,83,9,0.65); }
+.dx-btn-sm { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+.dx-btn-xs { height: 30px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+
+/* Inputs */
+.dx-input {
+  display: block; width: 100%; height: 44px; padding: 0 14px; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--text);
+  font-size: 14px; outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+.dx-input::placeholder { color: var(--text-3); }
+.dx-input:hover:not(:disabled) { border-color: var(--text-3); }
+.dx-input:focus { border-color: var(--brand); background: var(--surface); box-shadow: 0 0 0 4px var(--brand-ring); }
+.dx-input:disabled { opacity: 0.55; cursor: not-allowed; }
+select.dx-input { appearance: none; cursor: pointer; }
+textarea.dx-input { height: auto; padding: 10px 14px; resize: vertical; }
+
+/* Chips */
+.dx-chip { display:inline-flex; align-items:center; gap:5px; height:24px; padding:0 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--brand-soft); color:var(--brand); }
+.dx-chip-ok { background:var(--ok-soft); color:var(--ok); }
+.dx-chip-warn { background:var(--warn-soft); color:var(--warn); }
+.dx-chip-bad { background:var(--bad-soft); color:var(--bad); }
+.dx-chip-muted { background:var(--surface-3); color:var(--text-2); }
+
+/* Labels */
+.dx-label { font-size:11.5px; font-weight:600; letter-spacing:0.06em; text-transform:uppercase; color:var(--text-3); }
+
+/* Table */
+.dx-table { width:100%; border-collapse:collapse; }
+.dx-table th { padding:10px 14px; text-align:left; font-size:11.5px; font-weight:700; letter-spacing:0.05em; text-transform:uppercase; color:var(--text-3); border-bottom:1px solid var(--line); background:var(--surface-2); }
+.dx-table td { padding:12px 14px; font-size:13.5px; color:var(--text); border-bottom:1px solid var(--line); }
+.dx-table tr:hover td { background:var(--surface-2); }
+.dx-table tr:last-child td { border-bottom:none; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width:6px; height:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--line-strong); border-radius:4px; }
+
+
+/* =====================================================================
+   Global Page & Component Overrides — Premium look for existing pages
+===================================================================== */
+
+/* Override old body background */
+body { background: var(--bg) !important; }
+
+/* Make tw-bg-gray-50 and similar use CSS vars */
+.dash-root { background: var(--bg) !important; }
+.dash-main { background: var(--bg) !important; }
+
+/* Upgrade card styling */
+.tw-bg-white { background: var(--surface) !important; }
+.tw-shadow-sm { box-shadow: var(--shadow-card) !important; }
+.tw-shadow-md { box-shadow: var(--shadow-card) !important; }
+.tw-rounded-lg { border-radius: 16px !important; }
+.tw-rounded-xl { border-radius: 20px !important; }
+.tw-border-gray-100, .tw-border-gray-200 { border-color: var(--line) !important; }
+.tw-text-gray-900 { color: var(--text) !important; }
+.tw-text-gray-700, .tw-text-gray-800 { color: var(--text-2) !important; }
+.tw-text-gray-500, .tw-text-gray-600 { color: var(--text-3) !important; }
+.tw-bg-gray-50, .tw-bg-gray-100 { background: var(--surface-2) !important; }
+.tw-bg-gray-200 { background: var(--surface-3) !important; }
+
+/* Input upgrades */
+.tw-border-gray-300 { border-color: var(--line-strong) !important; }
+input.tw-border-gray-300:focus, textarea.tw-border-gray-300:focus {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 4px var(--brand-ring) !important;
+  outline: none !important;
+}
+
+/* Button upgrades */
+.tw-bg-blue-600 { background: var(--brand) !important; }
+.tw-bg-blue-500 { background: var(--brand) !important; }
+button.tw-bg-blue-600, button.tw-bg-blue-500 {
+  background: linear-gradient(135deg,#0a6cff 0%,#2ea0ff 100%) !important;
+  box-shadow: 0 10px 22px -12px rgba(10,108,255,0.65) !important;
+  border-radius: 10px !important;
+}
+button.tw-bg-blue-600:hover, button.tw-bg-blue-500:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -12px rgba(10,108,255,0.85) !important;
+}
+
+/* Progress bar upgrade */
+.tw-bg-blue-500.tw-h-2 { background: var(--brand) !important; border-radius: 4px; }
+
+/* Status badge upgrades */
+.tw-bg-green-100 { background: var(--ok-soft) !important; }
+.tw-text-green-700, .tw-text-green-800 { color: var(--ok) !important; }
+.tw-bg-yellow-100 { background: var(--warn-soft) !important; }
+.tw-text-yellow-700, .tw-text-yellow-800 { color: var(--warn) !important; }
+.tw-bg-red-100 { background: var(--bad-soft) !important; }
+.tw-text-red-700, .tw-text-red-800 { color: var(--bad) !important; }
+
+/* Sidebar specific */
+.sidebar-container { background: var(--surface) !important; border-right: 1px solid var(--line) !important; }
+
+/* Typography polish */
+h1, h2, h3, h4 { letter-spacing: -0.02em; }
+

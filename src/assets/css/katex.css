@@ -1,0 +1,17 @@
+/* Fix KaTeX overflow without breaking layout */
+.katex-display {
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* Allow formula container to shrink */
+.katex {
+  max-width: 100%;
+}
+
+/* Prevent huge blocks from escaping */
+.katex-html {
+  max-width: 100%;
+  overflow-x: auto;
+}
