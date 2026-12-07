@@ -1,14 +1,12 @@
 import { env } from "../Config/env";
 
-const hostname = window.location.hostname;
+const hostname = typeof window === "undefined" ? "" : window.location.hostname;
 
 export const isProduction = hostname === "dashboard.diyprefab.com";
 
-// URL list — all values come from environment variables (see .env.example).
+// Engineering API requests are intercepted locally by the mock service.
 export const backendUrl = env.apiBaseUrl;
-export const authServiceUrl =
-  import.meta.env.VITE_AUTH_API_BASE_URL ||
-  "https://17p5cddp-8001.inc1.devtunnels.ms/v1";
+export const authServiceUrl = env.authBaseUrl;
 export const socketUrl = env.socketUrl;
 
 

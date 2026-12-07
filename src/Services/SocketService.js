@@ -113,7 +113,8 @@ import {
 } from "../State/Notifications";
 import { userIdState } from "../State/User";
 import notificationSound from "../assets/sound/notification.dat.mp3";
-import { PROCESS_EVENT } from "../hooks/useProcessLive";
+import { processListLoadingState, PROCESS_STATUS_EVENT } from "./process";
+import { MOCK_MODE } from "../Config/env";
 
 const audio = new Audio(notificationSound);
 let canPlaySound = true;
@@ -193,7 +194,7 @@ const notificationEvents = [
 // 🔹 Socket initialization
 // ==========================================
 export const initializeSocket = (setSocket, userDetails) => {
-  if (!userDetails?.user_id) return;
+  if (MOCK_MODE || !socketUrl || !userDetails?.user_id) return;
 
   const socket = io(socketUrl, {
     auth: {
@@ -240,12 +241,27 @@ export const initializeSocket = (setSocket, userDetails) => {
     socket.on(eventName, (data) => {
       pushNotification(data);
       console.log(data);
-      const key = data?.data?.key || data?.type;
-      if (["qrf_status_change", "boq_status_change", "file_uploaded"].includes(key)) {
-        // Screens showing a project's documents subscribe to this (see hooks/useProcessLive).
+      // Tell every open screen that a document's extraction status changed, so
+      // Extraction and QRF screens refresh without a page reload.
+      if (
+        data?.data?.key === "qrf_status_change" ||
+        data?.data?.key === "boq_status_change"
+      ) {
         window.dispatchEvent(
-          new CustomEvent(PROCESS_EVENT, { detail: { key, project_id: data?.data?.project_id } })
+          new CustomEvent(PROCESS_STATUS_EVENT, {
+            detail: { projectId: data?.data?.project_id, processId: data?.data?.process_id },
+          })
         );
+      }
+      if (data?.data?.key === "qrf_status_change") {
+        const currentUrl = window.location.href;
+        const projectId = data?.data?.project_id;
+        if (
+          currentUrl.includes(`/projects/${projectId}`) &&
+          currentUrl.includes("tab=process")
+        ) {
+          setRecoil(processListLoadingState, true);
+        }
       }
     });
   });

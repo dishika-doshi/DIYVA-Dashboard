@@ -13,7 +13,7 @@ import {
     Users,
     X,
 } from "lucide-react";
-import ProjectFile from "../../../Components/projects/ProjectFile";
+import DocumentUploader from "../../../Components/FileUploader/DocumentUploader";
 import ProcessFiles from "../../../Components/projects/ProcessFiles";
 import { useRecoilValue, useSetRecoilState } from "recoil";
 import { userIdState, userRoleState } from "../../../State/User";
@@ -58,6 +58,10 @@ const StepDetailsPage = () => {
     const [deadline, setDeadline] = useState("");
 
     const [showFiles, setShowFiles] = useState(false);
+
+    const [uploadTick, setUploadTick] = useState(0);
+
+    const [uploadedIds, setUploadedIds] = useState([]);
     const [popoverPosition, setPopoverPosition] = useState(null);
     const [selectedStep, setSelectedStep] = useState(null);
 
@@ -447,7 +451,7 @@ const StepDetailsPage = () => {
                         </aside>
                     </div>
                 ) : (
-                    <ProcessFiles projectId={projectId} stepId={stepId} />
+                    <ProcessFiles projectId={projectId} stepId={stepId} refreshKey={uploadTick} incomingFileIds={uploadedIds} />
                 )}
             </div>
 
@@ -485,10 +489,13 @@ const StepDetailsPage = () => {
                             </button>
                         </div>
                         <div className="tw-p-4">
-                            <ProjectFile
+                            <DocumentUploader
                                 projectId={projectId}
-                                stepId={stepId}
-                                currentUserId={userId}
+                                compact
+                                onUploaded={(ids) => {
+                                    setUploadedIds(ids);
+                                    setUploadTick((t) => t + 1);
+                                }}
                             />
                         </div>
                     </div>

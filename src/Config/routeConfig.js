@@ -14,7 +14,6 @@ const DepartmentDetails = lazy(() => import("../Pages/Departments/DepartmentDeta
 // Engineering workflow
 const ExtractionHub = lazy(() => import("../Pages/Engineering/ExtractionHub"));
 const ExtractionPage = lazy(() => import("../Pages/Engineering/ExtractionPage"));
-const ExtractionSummaryPage = lazy(() => import("../Pages/Engineering/ExtractionSummaryPage"));
 const QrfHub = lazy(() => import("../Pages/Engineering/QrfHub"));
 const WindHub = lazy(() => import("../Pages/Engineering/WindHub"));
 const PurlinHub = lazy(() => import("../Pages/Engineering/PurlinHub"));
@@ -25,25 +24,27 @@ const DESPage = lazy(() => import("../Pages/Projects/DESPage"));
 
 const HomeRedirect = () => createElement(Navigate, { to: "/projects", replace: true });
 
-const ALL = ["employee", "admin", "superadmin"];
-const route = (path, name, element) => ({ path, name, element, roles: ALL, permissions: [] });
+// Roles and permissions mirror the original application's route table.
+const STAFF = ["employee", "admin", "superadmin"];
+const EVERYONE = ["customer", "partner", "employee", "admin", "superadmin"];
+const route = (path, name, element, roles = STAFF, permissions = []) => ({ path, name, element, roles, permissions });
 
 export const routeConfig = [
   route("/", "Home", HomeRedirect),
-  route("/profile", "Profile", Profile),
+  route("/profile", "Profile", Profile, EVERYONE),
 
   // Projects & departments
   route("/projects", "Projects", Projects),
   route("/projects/:projectId", "Project Details", ProjectDetails),
   route("/projects/:projectId/departments/:departmentId", "Department Steps", DepartmentStepsPage),
   route("/projects/:projectId/departments/:departmentId/steps/:stepId", "Step Details", StepDetailsPage),
-  route("/departments", "Departments", Departments),
-  route("/departments/:deptId", "Department Details", DepartmentDetails),
+  route("/departments", "Departments", Departments, STAFF, ["department.view"]),
+  route("/departments/:deptId", "Department Details", DepartmentDetails, STAFF, ["department.view"]),
 
-  // Engineering workflow: extraction -> QRF verification -> calculations
+  // Engineering workflow: extraction -> QRF verification -> calculations.
+  // Same access as the project screens they belong to.
   route("/extraction", "Extraction", ExtractionHub),
   route("/projects/:projectId/extraction", "Extraction & Verification", ExtractionPage),
-  route("/projects/:projectId/extraction/:processId/summary", "Extraction Summary", ExtractionSummaryPage),
   route("/qrf", "QRF Frontend", QrfHub),
   route("/wind-screen", "Wind Screen", WindHub),
   route("/purlin-girt", "Purlin & Girt", PurlinHub),
@@ -53,11 +54,27 @@ export const routeConfig = [
   route("/projects/:projectId/des/:desRunId", "Design Estimation Sheet", DESPage),
 ];
 
+/**
+ * Screens the user may open: the role must match; super-admins see everything;
+ * partner/customer account admins keep their original access; everyone else needs the
+ * route's permission (routes without one only need the role).
+ */
 export function getAccessibleRoutes(userAccountDetails, userRole, userPermissions) {
   return routeConfig.filter((r) => {
     if (!r.roles.includes(userRole)) return false;
     if (userRole === "superadmin") return true;
+
+    if (
+      (userAccountDetails?.account_type === "customer" || userAccountDetails?.account_type === "partner") &&
+      userAccountDetails?.role === "admin"
+    ) {
+      return true;
+    }
+
     if (!r.permissions || r.permissions.length === 0) return true;
-    return r.permissions.some((p) => userPermissions?.includes(p));
+    return r.permissions.some((perm) => userPermissions?.includes(perm));
   });
 }
+
+/** True when the user can open nothing but their profile. */
+export const hasWorkspaceAccess = (routes) => routes.some((r) => r.path !== "/profile");

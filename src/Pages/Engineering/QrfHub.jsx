@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ClipboardCheck, Eye, Box, RefreshCw, ClipboardList } from "lucide-react";
+import { ClipboardCheck, Eye, Box, RefreshCw, ListChecks } from "lucide-react";
+import SummaryDrawer from "../../Components/Shared/SummaryDrawer";
 import EngineeringShell from "./EngineeringShell";
 import { useProcesses } from "./useProcesses";
 import { LoadState, StatusChip, fmtDate } from "./Bits";
@@ -10,6 +12,7 @@ function QrfList({ projectId }) {
   const navigate = useNavigate();
   const { processes, loading, error, reload } = useProcesses(projectId);
   const rows = processes.filter(isQrf);
+  const [summaryOf, setSummaryOf] = useState(null);
 
   return (
     <>
@@ -29,6 +32,7 @@ function QrfList({ projectId }) {
           {rows.map((p) => {
             const pending = p.status === "pending_verification";
             const approved = p.status === "approved";
+            const approvedRev = p.approvedVersion;
             return (
               <div key={p.process_id} className="dx-card" style={{ padding: "14px 16px", display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
                 <div style={{ flex: 1, minWidth: 220 }}>
@@ -42,15 +46,20 @@ function QrfList({ projectId }) {
                     {p.metadata?.file_count ? `${p.metadata.file_count} file(s) · ` : ""}
                     {fmtDate(p.created_at)}
                   </div>
+                  <div style={{ fontSize: 12, marginTop: 2, color: approvedRev ? "var(--text-2)" : "var(--warn)" }}>
+                    {approvedRev
+                      ? `Calculations use approved revision v${approvedRev.version}${approvedRev.approved_at ? ` (approved ${fmtDate(approvedRev.approved_at)})` : ""}`
+                      : "Not approved yet. Calculations are unavailable until a revision is approved."}
+                    {approvedRev && !approved && ` · v${p.version} awaits approval`}
+                  </div>
                 </div>
                 <StatusChip status={p.status} />
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  <button
-                    className="dx-btn dx-btn-ghost dx-btn-sm"
-                    onClick={() => navigate(`/projects/${projectId}/extraction/${p.process_id}/summary`)}
-                  >
-                    <ClipboardList size={14} /> Summary
-                  </button>
+                  {p.status !== "failed" && (
+                    <button className="dx-btn dx-btn-ghost dx-btn-sm" onClick={() => setSummaryOf(p)}>
+                      <ListChecks size={14} /> Summary
+                    </button>
+                  )}
                   {(pending || approved) && (
                     <button
                       className={`dx-btn dx-btn-sm ${pending ? "dx-btn-primary" : "dx-btn-ghost"}`}
@@ -59,10 +68,11 @@ function QrfList({ projectId }) {
                       <Eye size={14} /> {pending ? "Review & approve" : "View data"}
                     </button>
                   )}
-                  {approved && (
+                  {approvedRev && (
                     <button
                       className="dx-btn dx-btn-ghost dx-btn-sm"
-                      onClick={() => navigate(`/projects/${projectId}/qrf-3d?process=${p.process_id}`, { state: { processData: p } })}
+                      title={`Uses approved revision v${approvedRev.version}`}
+                      onClick={() => navigate(`/projects/${projectId}/qrf-3d?process=${p.process_id}`, { state: { processData: approvedRev } })}
                     >
                       <Box size={14} /> 3D frame
                     </button>
@@ -73,6 +83,15 @@ function QrfList({ projectId }) {
           })}
         </div>
       </LoadState>
+      <SummaryDrawer
+        process={summaryOf}
+        onClose={() => setSummaryOf(null)}
+        onOpenReview={() => {
+          const id = summaryOf?.process_id;
+          setSummaryOf(null);
+          if (id) navigate(`/projects/${projectId}/extraction?review=${id}`);
+        }}
+      />
     </>
   );
 }

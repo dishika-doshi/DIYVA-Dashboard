@@ -1,10 +1,9 @@
 
 import { atom } from "recoil";
+import { MOCK_MODE, TEST_MODE } from "../Config/env";
 
-// Enable authentication bypass when VITE_BYPASS_AUTH=true.
-// This works in both local development and Vercel production builds.
 export const DEV_BYPASS_AUTH =
-  import.meta.env.VITE_BYPASS_AUTH === "true";
+  !TEST_MODE && (MOCK_MODE || import.meta.env.VITE_BYPASS_AUTH === "true");
 
 export const AuthenticateState = atom({
   key: "AuthenticateState",

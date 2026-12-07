@@ -2,6 +2,8 @@
 import { env } from "../Config/env";
 import { refreshSession } from "./authApi";
 import { DEV_BYPASS_AUTH } from "../State/Auth";
+import axios from "axios";
+import { handleMockRequest, resetMockDb } from "../Mock/mockServer";
 
 export const TOKEN_KEY = "token";
 export const AUTH_EXPIRED_EVENT = "diyva:auth-expired";
@@ -40,7 +42,39 @@ async function refreshAccessToken() {
   return refreshInFlight;
 }
 
-export function installApiClient() {
+const isMockApiUrl = (value) => {
+  try {
+    return new URL(value, window.location.href).pathname.startsWith("/api/v1/");
+  } catch {
+    return false;
+  }
+};
+
+const requestParts = (method, value, body) => {
+  const url = new URL(value, window.location.href);
+  const path = url.pathname.replace(/^\/api\/v1/, "") || "/";
+  const query = Object.fromEntries(url.searchParams.entries());
+  const form = typeof FormData !== "undefined" && body instanceof FormData ? body : null;
+  let parsedBody = body;
+
+  if (typeof body === "string") {
+    try {
+      parsedBody = JSON.parse(body);
+    } catch {
+      parsedBody = body;
+    }
+  }
+
+  return handleMockRequest({
+    method,
+    path,
+    query,
+    body: form ? null : parsedBody,
+    form,
+  });
+};
+
+export function installApiClient({ mockMode = false } = {}) {
   if (
     typeof window === "undefined" ||
     window.__diyvaApiClientInstalled
@@ -51,6 +85,49 @@ export function installApiClient() {
   window.__diyvaApiClientInstalled = true;
 
   const nativeFetch = window.fetch.bind(window);
+
+  if (mockMode) {
+    window.fetch = async (input, init = {}) => {
+      const url = typeof input === "string" ? input : input?.url || "";
+      if (!isMockApiUrl(url)) {
+        if (new URL(url, window.location.href).origin !== window.location.origin) {
+          throw new Error("External network requests are disabled in mock mode.");
+        }
+        return nativeFetch(input, init);
+      }
+
+      const method = init.method || input?.method || "GET";
+      const result = requestParts(method, url, init.body);
+      return new Response(JSON.stringify(result.body), {
+        status: result.status,
+        headers: { "Content-Type": "application/json" },
+      });
+    };
+
+    const nativeAxiosAdapter = axios.getAdapter(axios.defaults.adapter);
+    axios.defaults.adapter = async (config) => {
+      const url = axios.getUri(config);
+      if (!isMockApiUrl(url)) {
+        if (new URL(url, window.location.href).origin !== window.location.origin) {
+          throw new Error("External network requests are disabled in mock mode.");
+        }
+        return nativeAxiosAdapter(config);
+      }
+
+      const result = requestParts(config.method, url, config.data);
+      return {
+        data: result.body,
+        status: result.status,
+        statusText: result.status >= 400 ? "Mock Error" : "OK",
+        headers: { "content-type": "application/json" },
+        config,
+        request: null,
+      };
+    };
+
+    window.__mockReset = resetMockDb;
+    return;
+  }
 
   window.fetch = async (input, init = {}) => {
     const url =

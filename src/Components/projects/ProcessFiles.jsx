@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { listProcesses, listWindRuns, latestCompletedRun, runId as windRunIdOf } from "../../Services/workflowApi";
-import useProcessLive from "../../hooks/useProcessLive";
+import { listProcesses, listWindRuns, purlinPrerequisite, windPrerequisite, runId as runIdOf } from "../../Services/workflowApi";
+import { useLiveProcesses } from "../../hooks/useLiveProcesses";
 import { useRecoilState, useRecoilValue } from "recoil";
 import { saveAs } from "file-saver";
 import XLSX from "xlsx-js-style";
@@ -24,7 +24,7 @@ import ProcessHistoryModal from "./ProcessHistoryModal";
 import { formatDate } from "../../Utils/Functions/utils";
 import _ from "lodash";
 import { useLocation, useNavigate } from "react-router-dom";
-import { userRoleState, userAccountState, userIdState } from "../../State/User";
+import { userRoleState, userAccountState, userIdState, userDetailsState } from "../../State/User";
 import OutsideClickHandler from "../../hooks/OutsideClickHandler";
 import { processListLoadingState } from "../../Services/process";
 import { deleteProcess } from "../../Services/projectApi";
@@ -261,13 +261,14 @@ const exportCategorizedValue = (value, ws_data, rowStyles, merges, depth = 0) =>
     }
 };
 
-export default function ProcessFiles({ projectId, uploadSignal }) {
+export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileIds, onOpenSummary }) {
     const token = localStorage.getItem("token");
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const userRole = useRecoilValue(userRoleState);
     const userAccount = useRecoilValue(userAccountState);
     const userId = useRecoilValue(userIdState);
+    const userDetails = useRecoilValue(userDetailsState);
     const isReadOnly = userRole === "customer" || userRole === "employee" || userAccount?.account_type === "customer";
 
     // State management
@@ -302,8 +303,14 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
     const [changes, setChanges] = useState([]);
     const [selectedProcess, setSelectedProcess] = useState(null);
     const [notes, setNotes] = useState({});
-    const verifyLockRef = useRef(false);
-    const [drafts, setDrafts] = useState({});
+    const DRAFT_KEY = `diyva.drafts.${projectId}`;
+    const [drafts, setDrafts] = useState(() => {
+        try {
+            return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "{}").drafts || {};
+        } catch {
+            return {};
+        }
+    });
     const [showProcessConfirmationPopup, setShowProcessConfirmationPopup] = useState(false);
     const [processFileType, setProcessFileType] = useState("qrf");
     const [showProcessHistory, setShowProcessHistory] = useState(false);
@@ -361,62 +368,42 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
 
     const isProjectPage = pathname.includes("projects");
 
-    // ✅ FETCH COMPANIES - API 1 (reloadable: also called after an upload completes)
-    const loadFiles = useCallback(async () => {
+    // ✅ FETCH COMPANIES - API 1
+    useEffect(() => {
         setCompaniesLoading(true);
-        try {
-            const res = await fetch(`${backendUrl}/project/${projectId}/companies`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            const json = await res.json();
-            if (json.data) {
-                const projectData = Object.values(json.data)[0];
-                if (projectData) {
-                    const filesWithCompany = Object.entries(projectData).flatMap(
-                        ([companyId, files]) => {
-                            if (!Array.isArray(files) || files.length === 0) return [];
-                            const companyName =
-                                files[0]?.upload_user_details?.name || companyId;
-                            return files.map((file) => ({
-                                ...file,
-                                companyId,
-                                companyName,
-                            }));
-                        }
-                    );
-                    setAllFiles(filesWithCompany);
-                    return filesWithCompany;
+        fetch(`${backendUrl}/project/${projectId}/companies`, {
+            headers: { Authorization: `Bearer ${token}` },
+        })
+            .then((res) => res.json())
+            .then((json) => {
+                if (json.data) {
+                    const projectData = Object.values(json.data)[0];
+                    if (projectData) {
+                        const filesWithCompany = Object.entries(projectData).flatMap(
+                            ([companyId, files]) => {
+                                if (!Array.isArray(files) || files.length === 0) return [];
+                                const companyName =
+                                    files[0]?.upload_user_details?.name || companyId;
+                                return files.map((file) => ({
+                                    ...file,
+                                    companyId,
+                                    companyName,
+                                }));
+                            }
+                        );
+                        setAllFiles(filesWithCompany);
+                    }
                 }
-            }
-            setAllFiles([]);
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setCompaniesLoading(false);
-        }
-        return [];
-    }, [projectId, token]);
+            })
+            .catch(console.error)
+            .finally(() => setCompaniesLoading(false));
+    }, [projectId, token, refreshKey]);
 
+    // Files just uploaded (see DocumentUploader) are pre-selected for extraction.
     useEffect(() => {
-        loadFiles();
-    }, [loadFiles]);
-
-    // Files just uploaded by the uploader above: reload the list from the backend and
-    // pre-select exactly the file ids the upload response returned.
-    useEffect(() => {
-        if (!uploadSignal?.nonce) return;
-        let cancelled = false;
-        loadFiles().then((files) => {
-            if (cancelled) return;
-            const known = new Set(files.map((f) => f.file_id));
-            const ids = (uploadSignal.fileIds || []).filter((id) => known.has(id));
-            if (ids.length) setSelectedFiles((prev) => [...new Set([...prev, ...ids])]);
-        });
-        return () => {
-            cancelled = true;
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [uploadSignal?.nonce]);
+        if (!incomingFileIds?.length) return;
+        setSelectedFiles((prev) => [...new Set([...prev, ...incomingFileIds])]);
+    }, [incomingFileIds]);
 
     // ✅ FETCH PROCESSES - API 2
     // const loadProcesses = useCallback(() => {
@@ -558,13 +545,51 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
         };
     }, [openActionMenu]);
 
-    // Extraction progress: socket events plus single-flight polling while any document is
-    // still processing (never overlapping requests; stops when nothing is processing).
-    useProcessLive(
-        projectId,
-        async () => setProcesses(await listProcesses(projectId)),
-        { active: processes.some((p) => p.status === "processing") }
-    );
+    // Extraction progress: Socket.IO status events refresh the list at once; polling
+    // while a document is processing is the fallback (see hooks/useLiveProcesses).
+    const quietRefresh = useCallback(async () => {
+        setProcesses(await listProcesses(projectId));
+    }, [projectId]);
+    useLiveProcesses({ projectId, processes, refresh: quietRefresh });
+
+    // Saved drafts survive a refresh (per project, this browser session). A draft is
+    // dropped once a newer revision of its document exists, so it can never overwrite it.
+    useEffect(() => {
+        if (!projectId) return;
+        try {
+            const stored = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "{}");
+            const versions = { ...(stored.versions || {}) };
+            const stale = [];
+            processes.forEach((p) => {
+                if (!drafts[p.process_id]) return;
+                if (versions[p.process_id] === undefined) versions[p.process_id] = p.version;
+                else if (versions[p.process_id] !== p.version) stale.push(p.process_id);
+            });
+            if (stale.length) {
+                setDrafts((prev) => {
+                    const next = { ...prev };
+                    stale.forEach((id) => delete next[id]);
+                    return next;
+                });
+                stale.forEach((id) => delete versions[id]);
+            }
+            sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ drafts, versions }));
+        } catch {
+            /* storage unavailable or full: drafts stay in memory only */
+        }
+    }, [drafts, processes, projectId, DRAFT_KEY]);
+
+    // Warn before leaving the page with edits that have not been saved.
+    const hasUnsavedEdits = !!(editedData && originalData && !_.isEqual(editedData, originalData));
+    useEffect(() => {
+        if (!hasUnsavedEdits) return undefined;
+        const warn = (e) => {
+            e.preventDefault();
+            e.returnValue = "";
+        };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [hasUnsavedEdits]);
 
     // Apply filters whenever they change
     useEffect(() => {
@@ -709,6 +734,7 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
     };
 
     const handleApproveProcessFile = async (processId) => {
+        if (isReadOnly) throw new Error("Your role cannot approve QRF data.");
         const approveRes = await fetch(
             `${backendUrl}/project/approve-process-file/${projectId}/${processId}`,
             {
@@ -718,7 +744,7 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
                 },
             }
         );
-        const approveData = await approveRes.json();
+        const approveData = await approveRes.json().catch(() => ({}));
         if (!approveRes.ok) {
             throw new Error(
                 approveData.message || "Failed to approve process file."
@@ -790,45 +816,29 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [processes, searchParams]);
 
-    // Reads the record back from the backend and reports anything that did not persist.
-    const confirmPersisted = async ({ processId, savedChanges, expectApproved }) => {
-        const problems = [];
-        try {
-            const fresh = await listProcesses(projectId);
-            const row = fresh.find((r) => r.process_id === processId);
-            if (!row) {
-                problems.push("the record could not be found after saving");
-            } else {
-                const stored = normalizeQrfData(row.process_json) || {};
-                const mismatched = savedChanges.filter((c) => {
-                    const got = _.get(stored, c.path);
-                    return !(_.isEqual(got, c.to) || String(got ?? "") === String(c.to ?? ""));
-                });
-                if (mismatched.length) problems.push(`${mismatched.length} edited value(s) do not match what is stored`);
-                if (expectApproved && row.status !== "approved") problems.push(`status is "${row.status}", not approved`);
-            }
-        } catch {
-            problems.push("the saved record could not be reloaded to confirm it");
+    // Re-reads the document from the server so a save/approval never overwrites a
+    // revision someone else changed or already approved while this one was open.
+    const fetchCurrentRevision = async (process) => {
+        const latest = (await listProcesses(projectId)).find((x) => x.process_id === process.process_id);
+        if (!latest) throw new Error("This document no longer exists. Refresh the list.");
+        if (latest.version !== process.version) {
+            throw new Error(`A newer revision (v${latest.version}) exists. Close this review and open the latest revision.`);
         }
-        return problems;
+        if (latest.status === "approved") throw new Error("This revision has already been approved.");
+        if (latest.status !== "pending_verification") {
+            throw new Error(`This document is "${String(latest.status).replaceAll("_", " ")}" and cannot be edited now.`);
+        }
+        return latest;
     };
 
     const handleVerifyConfirm = async () => {
-        if (!selectedProcess) return;
-        if (verifyLockRef.current) return; // a save/approval is already running
-
-        // Defence in depth: the backend is the authority, these only stop invalid calls early.
+        if (!selectedProcess || processFilesLoading) return;
         if (isReadOnly) {
-            toast.error("Your role cannot save or approve QRF data.");
+            toast.error("Your role can view QRF data but cannot save or approve changes.");
             return;
         }
-        if (!userId) {
-            toast.error("Your user identity could not be confirmed. Reload the page or sign in again before saving.");
-            return;
-        }
-        const uncommented = changes.filter((c) => !notes[c.path] || notes[c.path].trim().length < 10);
-        if (uncommented.length > 0) {
-            toast.error(`Add a comment (at least 10 characters) for each changed field. ${uncommented.length} missing.`);
+        if (changes.some((c) => (notes[c.path] || "").trim().length < 10)) {
+            toast.error("Add a note of at least 10 characters for every changed value.");
             return;
         }
 
@@ -842,11 +852,11 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
             }
         }
 
-        verifyLockRef.current = true;
         setProcessFilesLoading(true);
         let changesSaved = false;
 
         try {
+            await fetchCurrentRevision(selectedProcess);
             if (changes.length === 0 && approveAfterSave) {
                 await handleApproveProcessFile(selectedProcess.process_id);
                 toast.success("Process approved successfully!");
@@ -858,7 +868,8 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
                         from: change.from,
                         to: change.to,
                         timestamp: new Date().toISOString(),
-                        user_id: userId, // authenticated user (was the literal "human_verifier")
+                        user_id: userId,
+                        user_name: [userDetails?.first_name, userDetails?.last_name].filter(Boolean).join(" ") || userDetails?.email || undefined,
                     })),
                     summary: "Human verification changes submitted.",
                 };
@@ -880,14 +891,22 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
                     body: JSON.stringify(payload),
                 });
 
-                const data = await res.json();
+                const data = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     throw new Error(data.message || "Failed to save process file.");
                 }
 
+                // Confirm the save actually persisted, and follow the revision the server now holds.
+                const saved = (await listProcesses(projectId)).find((x) => x.process_id === selectedProcess.process_id);
+                // Only reject a save that visibly did nothing (server data still equals the
+                // pre-edit data); the server may legitimately reshape the saved JSON.
+                if (!saved || _.isEqual(normalizeQrfData(saved.process_json), normalizeQrfData(originalData))) {
+                    throw new Error("The server did not store your changes. Nothing was approved; please retry.");
+                }
                 changesSaved = true;
+                setSelectedProcess(saved);
                 if (approveAfterSave) {
-                    await handleApproveProcessFile(selectedProcess.process_id);
+                    await handleApproveProcessFile(saved.process_id);
                     toast.success("Process saved and approved successfully!");
                 } else {
                     toast.success("Process saved successfully!");
@@ -895,16 +914,6 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
             }
 
             await loadProcesses();
-            {
-                const problems = await confirmPersisted({
-                    processId: selectedProcess.process_id,
-                    savedChanges: changes,
-                    expectApproved: approveAfterSave,
-                });
-                if (problems.length) {
-                    toast.warning(`Saved, but please check: ${problems.join("; ")}. Reopen the record to confirm.`);
-                }
-            }
             setDrafts((prev) => {
                 const newDrafts = { ...prev };
                 delete newDrafts[selectedProcess.process_id];
@@ -929,16 +938,15 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
                 toast.error(`An error occurred: ${err.message}`);
             }
         } finally {
-            verifyLockRef.current = false;
             setProcessFilesLoading(false);
         }
     };
 
     const handleCalculateWindLoad = async (process) => {
         if (!process) return;
-        if (windCalcLoading) return;
-        if ((windRunsByProcess[process.process_id] || []).some((r) => ["pending", "running"].includes(r.status))) {
-            toast.info("A wind-load calculation for this QRF is still running.");
+        const prerequisite = windPrerequisite(process);
+        if (!prerequisite.ok) {
+            toast.error(prerequisite.reason);
             return;
         }
         setWindCalcLoading(true);
@@ -980,9 +988,9 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
 
     const handleCalculatePurlinGirt = async (process) => {
         if (!process) return;
-        if (purlinGirtCalcLoading) return;
-        if (!latestCompletedRun(windRunsByProcess[process.process_id])) {
-            toast.error("Run a wind-load calculation that completes successfully before the purlin & girt design.");
+        const prerequisite = purlinPrerequisite(process, windRunsByProcess[process.process_id] || []);
+        if (!prerequisite.ok) {
+            toast.error(prerequisite.reason);
             return;
         }
         setPurlinGirtCalcLoading(true);
@@ -997,7 +1005,7 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
                 body: JSON.stringify({
                     project_id: projectId,
                     process_id: process.process_id,
-                    run_id: windRunIdOf(latestCompletedRun(windRunsByProcess[process.process_id])) || undefined,
+                    run_id: runIdOf(purlinPrerequisite(process, windRunsByProcess[process.process_id] || []).windRun) || undefined,
                 }),
             });
 
@@ -1757,10 +1765,11 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
                                                                 "Calculate Wind Load"
                                                             )}
                                                         </button>
-                                                        {!!latestCompletedRun(windRunsByProcess[p.process_id]) && (
+                                                        {(windRunsByProcess[p.process_id]?.length > 0) && (
                                                             <button
                                                                 onClick={() => { handleCalculatePurlinGirt(p) }}
-                                                                disabled={windCalcLoading || purlinGirtCalcLoading}
+                                                                disabled={windCalcLoading || purlinGirtCalcLoading || !purlinPrerequisite(p, windRunsByProcess[p.process_id] || []).ok}
+                                                                title={purlinPrerequisite(p, windRunsByProcess[p.process_id] || []).reason || undefined}
                                                                 className="tw-w-full tw-text-gray-700 hover:tw-bg-slate-200 tw-px-4 tw-py-2 tw-text-sm tw-flex tw-justify-center tw-gap-2"
                                                                 role="menuitem"
                                                             >
@@ -1774,14 +1783,6 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
                                                                 )}
                                                             </button>
                                                         )}
-                                                        <div
-                                                            onClick={() => {
-                                                                navigate(`/projects/${projectId}/extraction/${p.process_id}/summary`);
-                                                                setOpenActionMenu(null);
-                                                            }}
-                                                            className="tw-text-gray-700 hover:tw-bg-slate-200 tw-px-4 tw-py-2 tw-text-sm tw-cursor-pointer tw-flex tw-justify-center">
-                                                            Extraction Summary
-                                                        </div>
                                                         <div
                                                             onClick={() => {
                                                                 navigate(`/projects/${projectId}/qrf-3d`, { state: { processData: p } });
@@ -2004,6 +2005,15 @@ export default function ProcessFiles({ projectId, uploadSignal }) {
                                                     <td className="tw-p-1.5 tw-text-xs">{p.version}</td>
                                                     <td className="tw-p-1.5 tw-text-xs tw-capitalize">
                                                         {p.status.replaceAll("_", " ")}
+                                                        {onOpenSummary && p.status !== "failed" && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => onOpenSummary(p)}
+                                                                className="tw-ml-2 tw-text-blue-600 hover:tw-underline tw-normal-case"
+                                                            >
+                                                                Summary
+                                                            </button>
+                                                        )}
                                                     </td>
                                                     <td className="tw-p-1.5">{renderAction(p, false)}</td>
                                                 </tr>

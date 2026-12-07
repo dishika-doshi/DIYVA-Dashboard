@@ -1,167 +1,150 @@
-// Read-only analysis of a QRF process_json for the Extraction Summary screen.
-// Nothing here changes data and nothing is invented: every value shown comes from the
-// extraction response, and a field is only flagged using rules the QRF form already applies.
+// Read-only summary of what extraction produced for one processed document.
+// Everything here is derived from the real process record (process_json, metadata, …);
+// nothing is invented. The QRF layout varies between documents, so the walker is
+// schema-agnostic: it flattens whatever structure it is given into labelled values.
 
-export const CATEGORY_LABELS = {
-  category_1_header_metadata: "Header metadata",
-  category_2_client_project_info: "Client & project info",
-  category_3_building_identification: "Building identification",
-  category_4_dimensions_geometry: "Dimensions & geometry",
-  category_5_structural_components: "Structural components",
-  category_6_sheeting: "Sheeting",
-  category_7_pipe_rack_cable_tray: "Pipe rack / cable tray",
-  category_8_accessories: "Accessories",
-  category_9_crane_details: "Crane details",
-  category_10_canopy_details: "Canopy details",
-  category_11_mezzanine_floor: "Mezzanine floor",
-  category_12_surface_preparation: "Surface preparation",
-  category_13_painting_details: "Painting details",
-  category_14_additional_structure: "Additional structure",
-  category_15_design_data: "Design data",
-  category_16_special_notes: "Special notes",
-  category_17_quality_specifications: "Quality specifications",
-  category_18_material_specification: "Material specification",
-  category_19_material_description: "Material description",
-  category_20_client_responsibilities: "Client responsibilities",
-  category_21_marketing_contact: "Marketing contact",
-  category_22_existing_structure: "Existing structure",
-};
+export const isBlank = (v) => v === null || v === undefined || (typeof v === "string" && v.trim() === "");
 
-// Summary sections -> the QRF categories that feed them. Categories not listed here
-// (including any added later) fall into "Additional information", so none are dropped.
-export const SECTIONS = [
-  { id: "overview", title: "Project overview", cats: ["category_1_header_metadata", "category_2_client_project_info"] },
-  { id: "building", title: "Building configuration", cats: ["category_3_building_identification"] },
-  { id: "dimensions", title: "Dimensions", cats: ["category_4_dimensions_geometry"] },
-  { id: "structural", title: "Structural information", cats: ["category_5_structural_components", "category_14_additional_structure", "category_22_existing_structure"] },
-  { id: "envelope", title: "Building envelope", cats: ["category_6_sheeting"] },
-  { id: "crane", title: "Crane and mezzanine", cats: ["category_9_crane_details", "category_11_mezzanine_floor", "category_10_canopy_details"] },
-  { id: "design", title: "Design information", cats: ["category_15_design_data", "category_17_quality_specifications", "category_18_material_specification", "category_19_material_description"] },
+export const humanize = (key) =>
+  String(key)
+    .replace(/^category[_-]?/i, "")
+    .replace(/[_-]+/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .trim()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
+const LABEL_KEYS = ["desc", "description", "label", "name", "parameter", "title", "field", "item"];
+const VALUE_KEYS = ["details", "value", "val", "data", "answer"];
+
+/** Same normalisation the verification form applies: category_* rules join the root. */
+export function normalizeQrf(json) {
+  if (!json || typeof json !== "object") return {};
+  const root = JSON.parse(JSON.stringify(json));
+  const rules = root.field_mapping_rules;
+  if (rules && typeof rules === "object") {
+    Object.entries(rules).forEach(([key, value]) => {
+      if (key.startsWith("category_") && !isBlank(value)) root[key] = value;
+    });
+  }
+  delete root.field_mapping_rules;
+  return root;
+}
+
+/** Flattens a QRF object to [{ category, path, label, value }]. */
+export function flattenQrf(json) {
+  const root = normalizeQrf(json);
+  const out = [];
+
+  const walk = (node, category, path, label) => {
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, category, [...path, i], `${label || "Item"} ${i + 1}`));
+      return;
+    }
+    if (node && typeof node === "object") {
+      const labelKey = LABEL_KEYS.find((k) => typeof node[k] === "string" && node[k].trim());
+      const valueKey = VALUE_KEYS.find((k) => k in node);
+      if (labelKey && valueKey) {
+        walk(node[valueKey], category, [...path, valueKey], node[labelKey].trim());
+        return;
+      }
+      Object.entries(node).forEach(([k, v]) => walk(v, category, [...path, k], humanize(k)));
+      return;
+    }
+    out.push({ category, path: path.join("."), label: label || "Value", value: node });
+  };
+
+  Object.entries(root).forEach(([key, value]) => {
+    const primitive = value === null || typeof value !== "object";
+    walk(value, primitive ? "General" : humanize(key), [key], humanize(key));
+  });
+  return out;
+}
+
+const KEY_PATTERNS = [
+  ["Location", /\b(location|site|place)\b/i],
+  ["Building width", /\bwidth\b/i],
+  ["Building length", /\blength\b/i],
+  ["Eave height", /eave.*height|height.*eave/i],
+  ["Roof slope", /roof.*slope|slope/i],
+  ["Bay spacing", /bay.*spacing/i],
+  ["Wind speed", /wind.*(speed|velocity)/i],
+  ["Seismic zone", /seismic|\bzone\b/i],
 ];
 
-export const isEmptyOrNA = (v) =>
-  v === null ||
-  v === undefined ||
-  (typeof v === "string" && ["", "NA", "N/A"].includes(v.trim().toUpperCase()));
-
-const humanize = (s) =>
-  String(s)
-    .replace(/^category_\d+_/, "")
-    .replace(/_/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^./, (c) => c.toUpperCase());
-
-// Same mandatory rule the QRF form enforces before approval:
-// every field of Client & project info + the fields under areas[*] of Dimensions & geometry.
-const isMandatory = (catKey, path) =>
-  catKey === "category_2_client_project_info" ||
-  (catKey === "category_4_dimensions_geometry" && path.includes("areas["));
-
-/** Returns { categories, format } — categories keyed by category_* with their raw value. */
-export function readCategories(processJson) {
-  if (!processJson || typeof processJson !== "object") return { format: "none", categories: {} };
-  const root =
-    processJson.output && typeof processJson.output === "object" &&
-    Object.keys(processJson.output).some((k) => k.startsWith("category_"))
-      ? { ...processJson.output }
-      : { ...processJson };
-  // Same normalisation the verification screen applies (field_mapping_rules -> root).
-  const rules = processJson.field_mapping_rules;
-  if (rules && typeof rules === "object") {
-    Object.entries(rules).forEach(([k, v]) => {
-      if (k.startsWith("category_") && v !== null && v !== undefined) root[k] = v;
-    });
+export function detectKeyValues(entries) {
+  const found = [];
+  for (const [name, re] of KEY_PATTERNS) {
+    const hit = entries.find((e) => !isBlank(e.value) && re.test(e.label));
+    if (hit) found.push({ name, label: hit.label, value: String(hit.value), category: hit.category });
   }
-  const categories = {};
-  Object.keys(root)
-    .filter((k) => k.startsWith("category_"))
-    .sort((a, b) => parseInt(a.split("_")[1], 10) - parseInt(b.split("_")[1], 10))
-    .forEach((k) => (categories[k] = root[k]));
-  const format = Object.keys(categories).length
-    ? "categorized"
-    : processJson.meta && processJson.sections
-      ? "legacy"
-      : "unknown";
-  return { format, categories };
+  return found;
 }
 
-function walk(value, path, out) {
-  if (Array.isArray(value)) {
-    if (value.length === 0) out.push({ path, value: null });
-    value.forEach((v, i) => walk(v, `${path}[${i}]`, out));
-  } else if (value && typeof value === "object") {
-    const entries = Object.entries(value);
-    if (entries.length === 0) out.push({ path, value: null });
-    entries.forEach(([k, v]) => walk(v, path ? `${path}.${k}` : k, out));
-  } else {
-    out.push({ path, value });
-  }
-}
+const keyOf = (e) => `${e.category}|${e.path}`;
 
-const labelFor = (path) =>
-  path
-    .replace(/\[(\d+)\]/g, (_, n) => ` #${Number(n) + 1}`)
-    .split(".")
-    .map(humanize)
-    .join(" › ");
+export function summarizeProcess(p) {
+  const entries = flattenQrf(p?.process_json);
+  const hasData = entries.length > 0;
 
-/** Flat, classified fields of one category. */
-export function analyseCategory(catKey, value) {
-  const leaves = [];
-  walk(value, "", leaves);
-  const fields = leaves
-    .filter((l) => l.path !== "" || !isEmptyOrNA(l.value))
-    .map((l) => {
-      const missing = isEmptyOrNA(l.value);
-      const mandatory = isMandatory(catKey, `${catKey}.${l.path}`);
-      return {
-        key: `${catKey}.${l.path}`,
-        label: l.path ? labelFor(l.path) : CATEGORY_LABELS[catKey] || humanize(catKey),
-        value: missing ? null : l.value,
-        raw: l.value,
-        missing,
-        attention: missing && mandatory,
-      };
-    });
-  const missing = fields.filter((f) => f.missing).length;
-  return {
-    key: catKey,
-    label: CATEGORY_LABELS[catKey] || humanize(catKey),
-    fields,
-    total: fields.length,
-    extracted: fields.length - missing,
-    missing,
-    attention: fields.filter((f) => f.attention),
-  };
-}
-
-/** Builds the full summary model from a process_json. */
-export function buildSummary(processJson) {
-  const { format, categories } = readCategories(processJson);
-  const analysed = {};
-  Object.entries(categories).forEach(([k, v]) => (analysed[k] = analyseCategory(k, v)));
-  const used = new Set();
-  const sections = SECTIONS.map((s) => {
-    const cats = s.cats.filter((c) => analysed[c]).map((c) => (used.add(c), analysed[c]));
-    return { ...s, categories: cats };
+  const byCategory = new Map();
+  entries.forEach((e) => {
+    if (!byCategory.has(e.category)) byCategory.set(e.category, []);
+    byCategory.get(e.category).push(e);
   });
-  const rest = Object.keys(analysed).filter((c) => !used.has(c)).map((c) => analysed[c]);
-  sections.push({ id: "additional", title: "Additional information", categories: rest });
+  const categories = [...byCategory.entries()].map(([name, list]) => {
+    const missing = list.filter((e) => isBlank(e.value));
+    const filled = list.length - missing.length;
+    return {
+      name,
+      total: list.length,
+      filled,
+      percent: list.length ? Math.round((filled / list.length) * 100) : 0,
+      entries: list,
+      missing,
+    };
+  });
+  const total = entries.length;
+  const filled = entries.filter((e) => !isBlank(e.value)).length;
 
-  const all = Object.values(analysed);
-  const attention = all.flatMap((c) => c.attention);
+  let edited = 0;
+  const prev = flattenQrf(p?.previous_json);
+  if (prev.length) {
+    const prevMap = new Map(prev.map((e) => [keyOf(e), e.value]));
+    edited = entries.filter((e) => prevMap.has(keyOf(e)) && prevMap.get(keyOf(e)) !== e.value).length;
+  }
+  const comments = flattenQrf(p?.comment_json).filter((e) => !isBlank(e.value)).length;
+
+  const meta = p?.metadata || {};
+  const files = (meta.file_details || []).map((f) => ({ name: f.filename || f.file_id, isQrf: !!f.is_qrf }));
+
+  const timeline = [
+    { label: "Extraction started", at: p?.created_at },
+    p?.status && p.status !== "processing"
+      ? { label: "Extraction finished", at: p.status === "pending_verification" ? p.updated_at : null }
+      : null,
+    p?.verified_at ? { label: "Verified", at: p.verified_at, by: p.verified_by } : null,
+    p?.approved_at ? { label: "Approved", at: p.approved_at, by: p.approved_by } : null,
+  ].filter(Boolean);
+
   return {
-    format,
-    sections: sections.filter((s) => s.categories.length),
-    totals: {
-      categories: all.length,
-      fields: all.reduce((n, c) => n + c.total, 0),
-      extracted: all.reduce((n, c) => n + c.extracted, 0),
-      missing: all.reduce((n, c) => n + c.missing, 0),
-      attention: attention.length,
+    hasData,
+    facts: {
+      processId: p?.process_id,
+      type: String(p?.process_type || "").toUpperCase(),
+      revision: p?.version ?? 1,
+      status: p?.status,
+      isBot: !!p?.is_bot,
     },
-    attention,
-    missingByCategory: all.filter((c) => c.missing > 0).map((c) => ({ key: c.key, label: c.label, missing: c.missing, total: c.total })),
+    counts: {
+      files: meta.file_count ?? files.length,
+      supporting: meta.supporting_files_count ?? null,
+      qrfFiles: meta.qrf_files_count ?? null,
+    },
+    files,
+    coverage: { total, filled, missing: total - filled, percent: total ? Math.round((filled / total) * 100) : 0, categories },
+    keyValues: detectKeyValues(entries),
+    edited,
+    comments,
+    timeline,
   };
 }

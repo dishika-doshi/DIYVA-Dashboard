@@ -1,9 +1,7 @@
-// Backend access for the engineering workflow:
+// Local mock data access for the engineering workflow:
 //   project -> processed document (QRF/BOQ) -> wind / purlin & girt / DES runs.
 //
-// Run IDs are always read from the backend (never remembered in the browser), so the
-// same project shows the same runs on every device and after every refresh.
-// Authorization headers are added by the API client (Services/apiClient.js).
+// The mock API adapter persists edits and run history in localStorage for this browser.
 
 import { backendUrl } from "../Utils/constant";
 
@@ -33,7 +31,12 @@ export async function listProjects({ page = 1, search = "", limit = 50 } = {}) {
  */
 export async function listProcesses(projectId) {
   const json = await parse(await fetch(`${backendUrl}/project/${projectId}/processed-docs`));
-  const rows = (json.data || []).map((process) => {
+  return toProcessRows(json.data || []);
+}
+
+/** One row per process: its latest revision (a BOQ revision wins), plus approval info. */
+export function toProcessRows(data) {
+  const rows = data.map((process) => {
     const versions = process.version_list || [];
     let latest = null;
     let boq = null;
@@ -44,41 +47,113 @@ export async function listProcesses(projectId) {
       }
       if (!latest || v.version > latest.version) latest = v;
     }
-    if (boq) return { ...boq, original_process: process, isBoq: true };
-    if (latest) return { ...latest, original_process: process, isBoq: false };
-    return { ...process, original_process: process, isBoq: false };
+    const row = boq || latest || process;
+    return {
+      ...row,
+      isBoq: !!boq,
+      original_process: process,
+      // Latest approved revision of the same kind, which calculations are allowed to use.
+      approvedVersion: latestApproved(versions, row.process_type),
+      revisions: versions,
+    };
   });
   rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   return rows;
 }
 
-export const isCalculable = (p) =>
-  p?.status === "approved" && ["qrf", "boq"].includes(String(p?.process_type || "").toLowerCase());
+export function latestApproved(versions, processType) {
+  const approved = (versions || []).filter(
+    (v) => v.status === "approved" && (!processType || v.process_type === processType)
+  );
+  if (!approved.length) return null;
+  return approved.reduce((a, b) => ((b.version ?? 0) > (a.version ?? 0) ? b : a));
+}
 
-// ── Run helpers ────────────────────────────────────────────────────────────
-// Run statuses used by the backend: pending | running | completed | failed | partial.
-export const isRunActive = (r) => ["pending", "running"].includes(r?.status);
-export const isRunComplete = (r) => r?.status === "completed";
+const CALC_TYPES = ["qrf", "boq"];
+const isCalcType = (p) => CALC_TYPES.includes(String(p?.process_type || "").toLowerCase());
+const ts = (v) => {
+  const t = new Date(v).getTime();
+  return Number.isNaN(t) ? 0 : t;
+};
 
-/** Newest first, by created_at. Never relies on the API's own ordering. */
-export const sortRuns = (runs = []) =>
-  [...runs].sort((a, b) => new Date(b?.created_at || 0) - new Date(a?.created_at || 0));
-
-/** The newest run that finished successfully (the only kind later steps may build on). */
-export const latestCompletedRun = (runs = []) => sortRuns(runs).find(isRunComplete) || null;
+/** True when the document's latest revision is approved (safe to calculate from). */
+export const isCalculable = (p) => p?.status === "approved" && isCalcType(p);
 
 /**
- * QRF revision a run was calculated from, ONLY if the backend returns it.
- * Returns null when the response carries no revision field (nothing is guessed).
+ * Why a document can or cannot be used for calculations right now.
+ *   ready             latest revision is approved
+ *   awaiting_approval an older revision was approved, but a newer one is not yet
+ *   not_approved      nothing approved yet
+ *   not_applicable    not a QRF/BOQ document
  */
-export const runRevision = (r) =>
-  r?.process_version ?? r?.qrf_version ?? r?.source_version ?? r?.source_process_version ?? null;
+export function calcReadiness(p) {
+  if (!isCalcType(p)) return { state: "not_applicable", reason: "This document type has no calculations." };
+  if (p.status === "approved") return { state: "ready", reason: "", revision: p.version };
+  if (p.approvedVersion) {
+    return {
+      state: "awaiting_approval",
+      revision: p.approvedVersion.version,
+      reason: `Revision v${p.version} is ${String(p.status).replaceAll("_", " ")}. Calculations only use approved data, so approve v${p.version} first.`,
+    };
+  }
+  return { state: "not_approved", reason: "Approve the extracted QRF data before calculating." };
+}
 
-/** 'current' | 'older' | 'unrecorded' for a run against the approved QRF row it is listed under. */
-export function revisionRelation(run, process) {
-  const rev = runRevision(run);
-  if (rev === null || rev === undefined || process?.version == null) return "unrecorded";
-  return Number(rev) === Number(process.version) ? "current" : "older";
+const newestFirst = (a, b) => ts(b.created_at) - ts(a.created_at) || (b.version ?? 0) - (a.version ?? 0);
+export const sortRuns = (runs) => [...(runs || [])].sort(newestFirst);
+
+/**
+ * Which approved QRF revision a run was built from. The backend does not tag runs with
+ * a revision, so this is inferred: the latest revision approved at or before the run
+ * was created. Returns null when it cannot be determined.
+ */
+export function inferRunRevision(run, revisions) {
+  const at = ts(run?.created_at);
+  if (!at) return null;
+  const candidates = (revisions || []).filter((v) => v.status === "approved" && v.approved_at && ts(v.approved_at) <= at);
+  if (!candidates.length) return null;
+  return candidates.reduce((a, b) => ((b.version ?? 0) > (a.version ?? 0) ? b : a));
+}
+
+/** Is the run older than the approval of the revision currently approved? */
+export function isRunStale(run, approvedVersion) {
+  if (!approvedVersion?.approved_at) return false;
+  return ts(run?.created_at) < ts(approvedVersion.approved_at);
+}
+
+/**
+ * Can a wind-load run be started? Needs an approved latest revision.
+ */
+export function windPrerequisite(p) {
+  const r = calcReadiness(p);
+  return { ok: r.state === "ready", reason: r.reason };
+}
+
+/**
+ * Can a purlin & girt run be started? Needs an approved latest revision and a COMPLETED
+ * wind run that was created after that revision was approved. Returns that wind run.
+ */
+export function purlinPrerequisite(p, windRuns) {
+  const base = calcReadiness(p);
+  if (base.state !== "ready") return { ok: false, reason: base.reason };
+  const runs = sortRuns(windRuns);
+  if (runs.length === 0) return { ok: false, reason: "Run the wind-load calculation first." };
+  const completed = runs.filter((r) => r.status === "completed");
+  if (completed.length === 0) {
+    const latest = runs[0].status;
+    return {
+      ok: false,
+      reason:
+        latest === "failed" || latest === "timeout"
+          ? "The latest wind-load run failed. Re-run it before the purlin & girt design."
+          : "The wind-load run is still in progress. Wait for it to complete.",
+    };
+  }
+  const fresh = completed.find((r) => !isRunStale(r, p.approvedVersion));
+  if (!fresh) {
+    return { ok: false, reason: `The wind-load runs predate the approval of revision v${p.version}. Re-run wind load on the current revision.` };
+  }
+  return { ok: true, reason: "", windRun: fresh };
 }
 
 /** Wind-load runs of a process, newest first. */
@@ -99,10 +174,18 @@ export async function listPurlinRuns(projectId) {
 export async function listDesRuns(projectId) {
   const res = await fetch(`${backendUrl}/des/project/${projectId}?limit=50`);
   if (res.status === 404) return [];
-  return (await parse(res)).data || [];
+  return sortRuns((await parse(res)).data || []);
+}
+
+async function currentRow(projectId, processId) {
+  const row = (await listProcesses(projectId)).find((p) => p.process_id === processId);
+  if (!row) throw new Error("This document no longer exists. Refresh and try again.");
+  return row;
 }
 
 export async function startWindRun({ projectId, processId, userId }) {
+  const check = windPrerequisite(await currentRow(projectId, processId));
+  if (!check.ok) throw new Error(check.reason);
   const res = await fetch(`${backendUrl}/boq/calculate-v2`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -113,7 +196,12 @@ export async function startWindRun({ projectId, processId, userId }) {
   return json.run_id;
 }
 
-export async function startPurlinRun({ projectId, processId, windRunId }) {
+export async function startPurlinRun({ projectId, processId }) {
+  // Re-check on the server's current data: approved revision + a completed, fresh wind run.
+  const row = await currentRow(projectId, processId);
+  const check = purlinPrerequisite(row, await listWindRuns(processId));
+  if (!check.ok) throw new Error(check.reason);
+  const windRunId = runId(check.windRun);
   const res = await fetch(`${backendUrl}/boq/calculate-purlin-girt-design`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -130,15 +218,3 @@ export async function startPurlinRun({ projectId, processId, windRunId }) {
 }
 
 export const runId = (r) => r?.run_id || r?.id;
-
-/** One project (existing endpoint). Throws with .status so screens can tell 404 from errors. */
-export async function getProject(projectId) {
-  const res = await fetch(`${backendUrl}/project/get-projects/${encodeURIComponent(projectId)}`);
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = new Error(data?.message || `Request failed (${res.status})`);
-    err.status = res.status;
-    throw err;
-  }
-  return data?.data || null;
-}

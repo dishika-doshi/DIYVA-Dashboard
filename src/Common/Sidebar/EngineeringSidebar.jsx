@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -7,7 +7,8 @@ import {
   LogOut, Moon, Sun, Menu, X,
 } from "lucide-react";
 import { useRecoilValue } from "recoil";
-import { userDetailsState } from "../../State/User";
+import { userDetailsState, userRoleState, userAccountState, userPermissionsState } from "../../State/User";
+import { getAccessibleRoutes } from "../../Config/routeConfig";
 import { endSession } from "../../Services/session";
 
 // Order follows the engineering workflow. Items without `path` are planned screens.
@@ -41,6 +42,14 @@ export default function EngineeringSidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const user = useRecoilValue(userDetailsState);
+  const role = useRecoilValue(userRoleState);
+  const account = useRecoilValue(userAccountState);
+  const permissions = useRecoilValue(userPermissionsState);
+  // Only show screens this user may open (same rule the router applies).
+  const accessiblePaths = useMemo(
+    () => getAccessibleRoutes(account, role, permissions).map((r) => r.path),
+    [account, role, permissions]
+  );
   const isMobile = useIsMobile();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -97,7 +106,7 @@ export default function EngineeringSidebar() {
       </div>
 
       <nav style={{ flex: 1, overflowY: "auto", padding: 10, display: "flex", flexDirection: "column", gap: 2 }}>
-        {NAV.map((item) => {
+        {NAV.filter((item) => !item.path || accessiblePaths.includes(item.path)).map((item) => {
           const Icon = item.icon;
           const active = isActive(item);
           const planned = !item.path;

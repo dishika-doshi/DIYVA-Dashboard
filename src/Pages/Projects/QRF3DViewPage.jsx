@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { listProcesses, isCalculable } from "../../Services/workflowApi";
+import { listProcesses } from "../../Services/workflowApi";
 import { ChevronLeft, Box } from "lucide-react";
 import QRF3DViewer from "../../Components/projects/QRF3DViewer";
 import { buildGeometry, generatePurlinMembers, generateGirtMembers, getPurlinSpacing } from "../../Utils/qrfGeometryBuilder";
@@ -29,10 +29,11 @@ export default function QRF3DViewPage() {
         listProcesses(routeProjectId)
             .then((rows) => {
                 const wanted = searchParams.get("process");
+                // The 3D frame is always built from the latest APPROVED revision.
                 const pick = wanted
                     ? rows.find((r) => r.process_id === wanted)
-                    : rows.find(isCalculable);
-                if (!cancelled) setFetchedProcess(pick || null);
+                    : rows.find((r) => r.approvedVersion);
+                if (!cancelled) setFetchedProcess(pick?.approvedVersion || null);
             })
             .catch((e) => {
                 if (!cancelled) setProcessError(e.message || "Could not load the QRF.");

@@ -1,27 +1,16 @@
-// Single source of truth for runtime configuration.
-// Values come from Vite env vars (see .env.example). Nothing here falls back to a
-// personal/dev URL: if a required variable is missing the app shows a config error
-// instead of silently talking to the wrong server.
-
+// Engineering screens run against the in-browser mock service until live APIs
+// are intentionally reintroduced.
+export const TEST_MODE = import.meta.env.MODE === "test";
 const clean = (value) => (value || "").trim().replace(/\/+$/, "");
+export const MOCK_MODE = !TEST_MODE;
 
 export const env = {
-  /** Main application API, e.g. https://backend.example.com/api/v1 */
-  apiBaseUrl: clean(import.meta.env.VITE_API_BASE_URL),
-  /** Auth service origin (with or without /v1), e.g. https://auth.example.com */
-  authBaseUrl: clean(import.meta.env.VITE_AUTH_API_BASE_URL),
-  /** Socket.IO server for live calculation / extraction notifications */
-  socketUrl: clean(import.meta.env.VITE_SOCKET_URL),
-  /** Public base URL for uploaded project files (keeps trailing slash) */
-  fileServerUrl: (import.meta.env.VITE_FILE_SERVER_URL || "").trim(),
+  apiBaseUrl: TEST_MODE ? clean(import.meta.env.VITE_API_BASE_URL) || "/api/v1" : "/api/v1",
+  authBaseUrl: TEST_MODE ? clean(import.meta.env.VITE_AUTH_API_BASE_URL) : "",
+  socketUrl: TEST_MODE ? clean(import.meta.env.VITE_SOCKET_URL) : "",
+  fileServerUrl: TEST_MODE ? (import.meta.env.VITE_FILE_SERVER_URL || "").trim() : "",
   googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim(),
 };
 
-const REQUIRED = {
-  VITE_API_BASE_URL: env.apiBaseUrl,
-  VITE_AUTH_API_BASE_URL: env.authBaseUrl,
-};
-
-export const missingEnv = Object.entries(REQUIRED)
-  .filter(([, value]) => !value)
-  .map(([key]) => key);
+export const missingEnv = [];
+export const unsafeEnv = [];

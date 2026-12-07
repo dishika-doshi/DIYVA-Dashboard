@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, FolderKanban, Search, RefreshCw } from "lucide-react";
 import { listProjects } from "../../Services/workflowApi";
 
-// Loads the user's projects from the backend and lets them pick one.
+// Loads the local demo projects and lets the user pick one.
 export default function ProjectPicker({ onSelect }) {
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
