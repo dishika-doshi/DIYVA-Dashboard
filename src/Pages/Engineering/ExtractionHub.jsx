@@ -1,4 +1,4 @@
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { FileSearch } from "lucide-react";
 import ProjectPicker from "./ProjectPicker";
 import { useActiveProject } from "./useActiveProject";
@@ -7,8 +7,10 @@ import { useActiveProject } from "./useActiveProject";
 export default function ExtractionHub() {
   const { projectId, select } = useActiveProject();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const showProjectPicker = searchParams.get("selectProject") === "1";
 
-  if (projectId) return <Navigate to={`/projects/${projectId}/extraction`} replace />;
+  if (projectId && !showProjectPicker) return <Navigate to={`/projects/${projectId}/extraction`} replace />;
 
   return (
     <div style={{ maxWidth: 1180, margin: "0 auto" }}>

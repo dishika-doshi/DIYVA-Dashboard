@@ -30,8 +30,7 @@ export default function ExtractionPage() {
   }, []);
 
   const backToProjectPicker = () => {
-    setActive(null);
-    navigate("/extraction");
+    navigate("/extraction?selectProject=1");
   };
 
   return (
