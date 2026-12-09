@@ -19,7 +19,7 @@ import NoAccessPage from "./Pages/Auth/NoAccessPage";
 import { AUTH_EXPIRED_EVENT, TOKEN_REFRESHED_EVENT, TOKEN_KEY } from "./Services/apiClient";
 
 // State
-import { AuthenticateState, DEV_BYPASS_AUTH } from "./State/Auth";
+import { AuthenticateState } from "./State/Auth";
 import { userDetailsState, userRoleState, userPermissionsState, userIdState, userTypeState, userAccountState } from "./State/User";
 import { socketState } from "./State/Socket";
 import { account_type, backendUrl } from "./Utils/constant";
@@ -51,10 +51,6 @@ const App = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (DEV_BYPASS_AUTH) {
-      applyDevMockUser();
-      return;
-    }
     if (authState.isLogedIn) {
       getUserDetails();
     }
@@ -62,7 +58,7 @@ const App = () => {
   }, [authState.isLogedIn]);
 
   useEffect(() => {
-    if (authState.token && !DEV_BYPASS_AUTH) {
+    if (authState.token) {
       fetchEmployees()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -91,29 +87,6 @@ const App = () => {
     return cleanup;
   }, [userDetails, setSocket]);
 
-
-  // DEV ONLY: fake logged-in user so you can work on the UI without a backend login.
-  // Change VITE_DEV_ROLE in .env.local (superadmin | admin | employee) to preview other roles.
-  const applyDevMockUser = () => {
-    const role = import.meta.env.VITE_DEV_ROLE || "superadmin";
-    const mockUser = {
-      user_id: "dev-user-1",
-      first_name: "Dev",
-      last_name: "User",
-      email: "dev@example.com",
-      role,
-      account_type: account_type.platform_provider,
-      account_status: "verified",
-      permissions: [],
-    };
-    setUserDetails(mockUser);
-    setUserAccountDetails({ role, account_type: account_type.platform_provider });
-    setUserRole(role);
-    setUserId(mockUser.user_id);
-    setUserType(true);
-    setUserPermissions([]);
-    setLoading(false);
-  };
 
   const getUserDetails = async () => {
     try {

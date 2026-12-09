@@ -1,7 +1,6 @@
 
 import { env } from "../Config/env";
 import { refreshSession } from "./authApi";
-import { DEV_BYPASS_AUTH } from "../State/Auth";
 import axios from "axios";
 import { handleMockRequest, resetMockDb } from "../Mock/mockServer";
 
@@ -150,26 +149,6 @@ export function installApiClient({ mockMode = false } = {}) {
     // Only intercept requests to the main backend.
     if (!env.apiBaseUrl || !url.startsWith(env.apiBaseUrl)) {
       return nativeFetch(input, init);
-    }
-
-    // Bypass mode: do not refresh tokens or trigger login redirects.
-    // Remove mock/old Authorization headers from main backend requests.
-    if (DEV_BYPASS_AUTH) {
-      const requestHeaders =
-        typeof Request !== "undefined" && input instanceof Request
-          ? input.headers
-          : undefined;
-
-      const headers = new Headers(
-        init.headers ?? requestHeaders
-      );
-
-      headers.delete("Authorization");
-
-      return nativeFetch(input, {
-        ...init,
-        headers,
-      });
     }
 
     const withToken = (token) => {

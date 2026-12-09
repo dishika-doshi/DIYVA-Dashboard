@@ -2,7 +2,6 @@ import { toast } from "react-toastify";
 import { backendUrl } from "../Utils/constant";
 import { env } from "../Config/env";
 import { refreshAccessToken } from "./apiClient";
-import { DEV_BYPASS_AUTH } from "../State/Auth";
 
 /**
  * Save a terrain-category override for a specific wind direction.
@@ -132,7 +131,7 @@ async function requestOnce(path, init, method) {
     return await attempt(path, init, method);
   } catch (err) {
     // Expired access token: refresh once and replay (skipped when auth is bypassed or a static token is set).
-    if (err.status === 401 && !env.windApiToken && !DEV_BYPASS_AUTH) {
+    if (err.status === 401 && !env.windApiToken) {
       const fresh = await refreshAccessToken();
       if (fresh) return attempt(path, init, method);
     }

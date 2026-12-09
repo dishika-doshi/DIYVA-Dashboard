@@ -1,21 +1,15 @@
-// Sign-in screen. Same API contract as before (POST /auth/login, Google
-// implicit flow) — only the presentation has been rebuilt.
-import { useGoogleLogin } from "@react-oauth/google";
-import React, { useState } from "react";
+// Email/password sign-in against the engineering API.
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
+import { Link } from "react-router-dom";
 
-import { backendUrl } from "../../Utils/constant";
-import { loginWithAuthService, savePendingSession } from "../../Services/authApi";
+import { loginWithAuthService } from "../../Services/authApi";
 import {
   AuthAlert,
   AuthCheckbox,
   AuthField,
   FormHeader,
-  GoogleButton,
-  OrDivider,
   PrimaryButton,
 } from "../../Components/Auth/AuthUI";
 import { fadeUp, staggerContainer } from "../../Components/Auth/authMotion";
@@ -31,12 +25,10 @@ const readRememberedEmail = () => {
 };
 
 const Signin = () => {
-  const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState(() => ({ email: readRememberedEmail(), password: "" }));
   const [rememberMe, setRememberMe] = useState(() => !!readRememberedEmail());
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const [shaking, setShaking] = useState(false);
 
@@ -62,33 +54,10 @@ const Signin = () => {
     setLoading(true);
 
     try {
-      let data;
-
-      if (payload.is_google_login) {
-        // Keep the existing Google sign-in route on the legacy backend.
-        // The new Auth Service Swagger contract shown so far confirms
-        // email/password login only, not Google login.
-        const response = await fetch(`${backendUrl}/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-
-        data = await response.json().catch(() => null);
-
-        if (!response.ok) {
-          throw new Error(
-            data?.message || data?.detail || "Google sign-in failed."
-          );
-        }
-      } else {
-        // Email/password login uses the new Auth Service with CSRF handling.
-        data = await loginWithAuthService({
-          email: payload.email,
-          password: payload.password,
-          remember_me: rememberMe,
-        });
-      }
+      const data = await loginWithAuthService({
+        email: payload.email,
+        password: payload.password,
+      });
 
       // Two-step verification isn't available in the app yet.
       if (data?.status === "mfa_required") {
@@ -109,28 +78,17 @@ const Signin = () => {
         // Ignore browser storage restrictions for the Remember me feature.
       }
 
-      if (payload.is_google_login) {
-        // Legacy Google sign-in: unchanged — straight into the app.
-        localStorage.setItem("token", data.access_token);
-        toast.success("Login Successful");
-        navigate(0);
-        return;
-      }
-
-      // Signed in -> Account access -> Workspace memberships (see PostLogin.jsx).
-      // The token is parked in sessionStorage until a workspace is opened.
-      savePendingSession({ access_token: data.access_token, access: data.access });
-      navigate("/auth/continue");
+      // The engineering auth API exposes sign-in/sign-up but no workspace-selection routes.
+      localStorage.setItem("token", data.access_token);
+      window.location.assign("/");
     } catch (err) {
       let message = err?.message || "Something went wrong. Please try again.";
-      if (!payload.is_google_login) {
-        if (err?.status === 401) {
-          // Incorrect details: stay here, keep the email, clear the password.
-          message = "Incorrect email or password.";
-          setFormData((prev) => ({ ...prev, password: "" }));
-        } else if (!err?.status && err?.name !== "TimeoutError" && !/two-step/.test(message)) {
-          message = "We couldn't reach the server. Check your connection and try again.";
-        }
+      if (err?.status === 401) {
+        // Incorrect details: stay here, keep the email, clear the password.
+        message = "Incorrect email or password.";
+        setFormData((prev) => ({ ...prev, password: "" }));
+      } else if (!err?.status && err?.name !== "TimeoutError" && !/two-step/.test(message)) {
+        message = "We couldn't reach the server. Check your connection and try again.";
       }
       fail(message);
       console.error("Login error:", err);
@@ -139,34 +97,7 @@ const Signin = () => {
     }
   };
 
-  const handleGoogleAuth = useGoogleLogin({
-    onSuccess: async (tokenResponse) => {
-      try {
-        const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-          headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
-        });
-        const userInfo = await res.json();
-        await callSignIn({
-          email: userInfo.email,
-          is_google_login: true,
-          google_code: tokenResponse.access_token,
-        });
-      } catch (err) {
-        console.error("Failed to fetch user info:", err);
-        fail("Google sign-in failed. Please try again.");
-      } finally {
-        setGoogleLoading(false);
-      }
-    },
-    onError: (err) => {
-      console.log("Google login failed:", err);
-      setGoogleLoading(false);
-      fail("Google sign-in was cancelled or failed.");
-    },
-    flow: "implicit",
-  });
-
-  const busy = loading || googleLoading;
+  const busy = loading;
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="show">
@@ -230,26 +161,11 @@ const Signin = () => {
         </motion.div>
 
         <motion.div variants={fadeUp}>
-          <PrimaryButton type="submit" loading={loading} loadingText="Signing in…" disabled={googleLoading}>
+          <PrimaryButton type="submit" loading={loading} loadingText="Signing in…" disabled={busy}>
             Sign in
           </PrimaryButton>
         </motion.div>
 
-        <motion.div variants={fadeUp}>
-          <OrDivider>or</OrDivider>
-        </motion.div>
-
-        <motion.div variants={fadeUp}>
-          <GoogleButton
-            onClick={() => {
-              setGoogleLoading(true);
-              handleGoogleAuth();
-            }}
-            disabled={busy}
-          >
-            Continue with Google
-          </GoogleButton>
-        </motion.div>
       </form>
 
       <motion.p variants={fadeUp} className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">

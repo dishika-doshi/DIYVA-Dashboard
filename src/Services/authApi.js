@@ -1,4 +1,39 @@
 import { authServiceUrl } from "../Utils/constant";
+import { env } from "../Config/env";
+
+const credentialAuthUrl = (path) => {
+  if (!env.windApiUrl) throw new Error("The authentication API is not configured.");
+  return `${env.windApiUrl}/api/v1/auth/${path}`;
+};
+
+const readCredentialResponse = async (response) => {
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = Array.isArray(data?.detail)
+      ? data.detail.map((entry) => entry?.msg).filter(Boolean).join(" ")
+      : data?.detail;
+    const message = data?.message || data?.error?.message || detail || `Request failed (${response.status})`;
+    const error = new Error(typeof message === "string" ? message : JSON.stringify(message));
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
+  return data;
+};
+
+const credentialRequest = async (path, credentials) => {
+  const response = await fetchWithTimeout(credentialAuthUrl(path), {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ email: credentials.email.trim(), password: credentials.password }),
+  });
+  return readCredentialResponse(response);
+};
+
+export const signupWithAuthService = ({ email, password }) => {
+  if (!email?.trim() || !password) throw new Error("Enter your email address and password.");
+  return credentialRequest("signup", { email, password });
+};
 
 // Normalize backend URL and ensure /v1 is included only once.
 const configuredBase = (authServiceUrl || "https://17p5cddp-8001.inc1.devtunnels.ms/")
@@ -98,38 +133,21 @@ export async function getCsrfToken() {
 export async function loginWithAuthService({
   email,
   password,
-  remember_me = false,
 }) {
   if (!email || !password) {
     throw new Error("Enter your email address and password.");
   }
 
-  const csrfToken = await getCsrfToken();
-
-  const response = await fetch(`${AUTH_API_BASE}/auth/login`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      "X-CSRF-Token": csrfToken,
-    },
-    body: JSON.stringify({
-      email: email.trim(),
-      password,
-      remember_me: Boolean(remember_me),
-    }),
-  });
-
-  const data = await readJson(response);
+  const data = await credentialRequest("signin", { email, password });
 
   if (data?.status === "mfa_required") return data;
 
-  if (!data?.access_token) {
+  const accessToken = data?.access_token || data?.accessToken || data?.token || data?.data?.access_token || data?.data?.token;
+  if (!accessToken) {
     throw new Error("Login response did not contain an access token.");
   }
 
-  return data;
+  return { ...data, access_token: accessToken, access: data?.access || data?.data?.access };
 }
 
 // ======================================
