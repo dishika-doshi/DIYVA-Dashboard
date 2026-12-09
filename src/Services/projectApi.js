@@ -97,3 +97,13 @@ export const regenerateQRF = async (token, process_id, project_id, data) => {
     throw error;
   }
 };
+
+export const deleteProjectFile = async (token, projectId, fileId) => {
+  const response = await fetch(`${backendUrl}/project/${projectId}/files/${fileId}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || "Failed to delete file");
+  return data;
+};

@@ -22,7 +22,7 @@ export function PageHeader({ icon: Icon, title, subtitle, children }) {
                         animate={{ scale: 1, rotate: 0, opacity: 1 }}
                         transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}
                         className="dx-float tw-flex tw-h-12 tw-w-12 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-2xl tw-text-white"
-                        style={{ background: "linear-gradient(135deg,#0a6cff,#7c5cff)", boxShadow: "0 14px 30px -12px rgba(10,108,255,.85), inset 0 1px 0 rgba(255,255,255,.3)" }}
+                        style={{ background: "var(--brand-grad)", boxShadow: "0 14px 30px -12px rgba(var(--brand-rgb), .85), inset 0 1px 0 rgba(255,255,255,.3)" }}
                     >
                         <Icon size={22} />
                     </motion.span>
@@ -104,12 +104,12 @@ export function SearchField({ value, onChange, placeholder = "Search…", classN
 }
 
 const GRADS = [
-    ["#0a6cff", "#22d3ee"],
-    ["#7c5cff", "#c084fc"],
+    ["#0b4a4c", "#2fa497"],
+    ["#8a6a2f", "#d4b06c"],
     ["#059669", "#34d399"],
     ["#f97316", "#fbbf24"],
     ["#e11d48", "#fb7185"],
-    ["#0ea5e9", "#6366f1"],
+    ["#2c5e7a", "#6aa3c2"],
 ];
 
 /** Initials avatar with a stable gradient per name. */

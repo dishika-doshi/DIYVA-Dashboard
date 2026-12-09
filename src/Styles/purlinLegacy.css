@@ -1,0 +1,110 @@
+/*
+ * Purlin & Girt design page — "snapshot" look.
+ *
+ * The app-wide theme (src/index.css, src/Styles/theme.css) restyles every Tailwind
+ * utility (Manrope font, teal brand, beige canvas, 16px corners, gradient buttons).
+ * This page was designed against plain Tailwind (Inter, white cards, gray-50 canvas,
+ * blue-600 buttons, small radii), so inside `.purlin-legacy` we put those values back.
+ *
+ * Scope: light theme only. In dark theme the page follows the app's dark palette.
+ * Nothing here affects any other screen.
+ */
+
+/* ---- 1. Re-point the theme variables to the plain-Tailwind values ---- */
+html:not(.dark) .purlin-legacy {
+  --bg: #f9fafb;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --surface-3: #e5e7eb;
+  --line: #e5e7eb;
+  --line-strong: #d1d5db;
+  --text: #111827;
+  --text-2: #374151;
+  --text-3: #6b7280;
+  --brand: #2563eb;
+  --brand-rgb: 37, 99, 235;
+  --brand-soft: rgba(37, 99, 235, 0.08);
+  --brand-ring: rgba(37, 99, 235, 0.2);
+  --brand-grad: #2563eb;
+  --ok: #15803d;
+  --ok-soft: #dcfce7;
+  --warn: #a16207;
+  --warn-soft: #fef9c3;
+  --bad: #b91c1c;
+  --bad-soft: #fee2e2;
+  --shadow-card: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #111827;
+  color-scheme: light;
+}
+
+/* Canvas around the page (the app shell pads and paints the main area beige) */
+html:not(.dark) .dash-main:has(.purlin-legacy) {
+  background: #f9fafb !important;
+}
+
+/* ---- 2. Undo the per-utility overrides that don't go through variables ---- */
+html:not(.dark) .purlin-legacy :is(h1, h2, h3, h4, h5) { letter-spacing: normal; }
+
+/* surfaces */
+html:not(.dark) .purlin-legacy .tw-bg-gray-50  { background: #f9fafb !important; }
+html:not(.dark) .purlin-legacy .tw-bg-gray-100 { background: #f3f4f6 !important; }
+html:not(.dark) .purlin-legacy .tw-bg-gray-200 { background: #e5e7eb !important; }
+
+/* text */
+html:not(.dark) .purlin-legacy .tw-text-gray-800 { color: #1f2937 !important; }
+html:not(.dark) .purlin-legacy .tw-text-gray-700 { color: #374151 !important; }
+html:not(.dark) .purlin-legacy .tw-text-gray-600 { color: #4b5563 !important; }
+html:not(.dark) .purlin-legacy .tw-text-gray-500 { color: #6b7280 !important; }
+
+/* status colours */
+html:not(.dark) .purlin-legacy .tw-bg-green-100  { background: #dcfce7 !important; }
+html:not(.dark) .purlin-legacy .tw-text-green-700 { color: #15803d !important; }
+html:not(.dark) .purlin-legacy .tw-text-green-800 { color: #166534 !important; }
+html:not(.dark) .purlin-legacy .tw-bg-yellow-100 { background: #fef9c3 !important; }
+html:not(.dark) .purlin-legacy .tw-text-yellow-700 { color: #a16207 !important; }
+html:not(.dark) .purlin-legacy .tw-text-yellow-800 { color: #854d0e !important; }
+html:not(.dark) .purlin-legacy .tw-bg-red-100  { background: #fee2e2 !important; }
+html:not(.dark) .purlin-legacy .tw-text-red-700 { color: #b91c1c !important; }
+html:not(.dark) .purlin-legacy .tw-text-red-800 { color: #991b1b !important; }
+
+/* corners + shadows (theme forces 16px / 20px and a big soft shadow) */
+html:not(.dark) .purlin-legacy .tw-rounded-lg { border-radius: 0.5rem !important; }
+html:not(.dark) .purlin-legacy .tw-rounded-xl { border-radius: 0.75rem !important; }
+html:not(.dark) .purlin-legacy .tw-shadow-sm  { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important; }
+html:not(.dark) .purlin-legacy .tw-shadow-md  {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1) !important;
+}
+
+/* blue buttons: flat blue instead of the teal gradient with glow */
+html:not(.dark) .purlin-legacy .tw-bg-blue-600 { background: #2563eb !important; }
+html:not(.dark) .purlin-legacy .tw-bg-blue-500 { background: #3b82f6 !important; }
+html:not(.dark) .purlin-legacy button.tw-bg-blue-600,
+html:not(.dark) .purlin-legacy button.tw-bg-blue-500 {
+  background: #2563eb !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;            /* the theme forces 10px; classes below restore the real one */
+}
+html:not(.dark) .purlin-legacy button.tw-bg-blue-500 { background: #3b82f6 !important; }
+html:not(.dark) .purlin-legacy button.tw-bg-blue-600:hover,
+html:not(.dark) .purlin-legacy button.tw-bg-blue-500:hover {
+  background: #1d4ed8 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html:not(.dark) .purlin-legacy button.tw-bg-blue-600.tw-rounded,
+html:not(.dark) .purlin-legacy button.tw-bg-blue-500.tw-rounded      { border-radius: 0.25rem !important; }
+html:not(.dark) .purlin-legacy button.tw-bg-blue-600.tw-rounded-md,
+html:not(.dark) .purlin-legacy button.tw-bg-blue-500.tw-rounded-md   { border-radius: 0.375rem !important; }
+html:not(.dark) .purlin-legacy button.tw-bg-blue-600.tw-rounded-lg,
+html:not(.dark) .purlin-legacy button.tw-bg-blue-500.tw-rounded-lg   { border-radius: 0.5rem !important; }
+html:not(.dark) .purlin-legacy button.tw-bg-blue-600.tw-rounded-full,
+html:not(.dark) .purlin-legacy button.tw-bg-blue-500.tw-rounded-full { border-radius: 9999px !important; }
+
+/* form controls keep the plain blue focus ring */
+html:not(.dark) .purlin-legacy input.tw-border-gray-300:focus,
+html:not(.dark) .purlin-legacy textarea.tw-border-gray-300:focus {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25) !important;
+}

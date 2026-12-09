@@ -39,18 +39,20 @@ export const SpotCard = React.forwardRef(function SpotCard({ live = false, class
 });
 
 /** Animated number (eases to the new value). */
-export function CountUp({ value, suffix = "", className = "" }) {
+export function CountUp({ value, suffix = "", className = "", replayKey }) {
     const [shown, setShown] = useState(Math.round(value) || 0);
     const prev = useRef(Math.round(value) || 0);
     useEffect(() => {
-        const controls = animate(prev.current, Math.round(value) || 0, {
+        // A replayKey restarts the count from zero each time it changes (used when a card scrolls back into view).
+        const from = replayKey === undefined ? prev.current : 0;
+        const controls = animate(from, Math.round(value) || 0, {
             duration: 0.8,
             ease: "easeOut",
             onUpdate: (v) => setShown(Math.round(v)),
         });
         prev.current = Math.round(value) || 0;
         return () => controls.stop();
-    }, [value]);
+    }, [value, replayKey]);
     return (
         <span className={className}>
             {shown}

@@ -17,12 +17,3 @@ export const getDepartments = (status = "active") =>
   status === "archived"
     ? authAxios().get("/get-departments?status=archived")
     : authAxios().get("/get-departments"); // GET
-
-export const createDepartment = (payload) =>
-  authAxios().post("/create-department", payload); // POST
-
-export const updateDepartment = (id, payload) =>
-  authAxios().patch(`/update-department/${id}`, payload); // PATCH
-
-export const updateDepartmentOrder = (orderedIds) =>
-  authAxios().patch("/update-department-order", orderedIds); // PATCH

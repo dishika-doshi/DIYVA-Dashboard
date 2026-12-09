@@ -5,8 +5,8 @@ import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "../../Utils/theme";
 
 const PALETTES = {
-    light: { bg: "#f3f5fb", bar: "#ffffff", side: "#ffffff", card: "#ffffff", line: "#e3e8f1", ink: "#cbd5e4", accent: "#0a6cff" },
-    dark: { bg: "#0a1120", bar: "#111a2d", side: "#0f1829", card: "#16213a", line: "#25324f", ink: "#34466b", accent: "#4aa3ff" },
+    light: { bg: "#f2f1ec", bar: "#faf9f5", side: "#0b3b3c", card: "#ffffff", line: "#e5e2d9", ink: "#cbc7b8", accent: "#b08a45" },
+    dark: { bg: "#08110f", bar: "#0c1613", side: "#0a1815", card: "#0f1b18", line: "#223630", ink: "#34504a", accent: "#5fc2b3" },
 };
 
 const OPTIONS = [

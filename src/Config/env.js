@@ -9,6 +9,12 @@ export const env = {
   authBaseUrl: TEST_MODE ? clean(import.meta.env.VITE_AUTH_API_BASE_URL) : "",
   socketUrl: TEST_MODE ? clean(import.meta.env.VITE_SOCKET_URL) : "",
   fileServerUrl: TEST_MODE ? (import.meta.env.VITE_FILE_SERVER_URL || "").trim() : "",
+  // DIY Wind API (FastAPI). In dev, an HTTP LAN backend is reached through Vite's same-origin proxy
+  // so HTTPS dev tunnels do not block the request as mixed content.
+  windApiUrl: import.meta.env.DEV && clean(import.meta.env.VITE_WIND_API_URL).startsWith("http://192.168.31.64:8000")
+    ? "/engineering-api"
+    : clean(import.meta.env.VITE_WIND_API_URL),
+  windApiToken: (import.meta.env.VITE_WIND_API_TOKEN || "").trim(),
   googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim(),
 };
 

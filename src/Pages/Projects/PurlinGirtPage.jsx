@@ -23,8 +23,12 @@ import {
     BookOpen,
     Info,
 } from "lucide-react";
-import { backendUrl } from "../../Utils/constant";
+import {
+    calculatePurlinGirt, deleteProjectPurlinDesigns, deletePurlinDesign,
+    getPurlinDesign, listPurlinDesigns, overridePurlinDesign,
+} from "../../Services/windApi";
 import ContinuousBeamAnalysis from "../../Components/projects/ContinuousBeamAnalysis.jsx";
+import "../../Styles/purlinLegacy.css";
 
 const MEMBER_TYPE_LABELS = {
     end_bay_purlin: "End Bay Purlin",
@@ -1075,7 +1079,6 @@ const MemberCard = ({ member, originalMember, allMembers, onManualSelect, manual
 const PurlinGirtPage = () => {
     const { projectId, designRunId } = useParams();
     const navigate = useNavigate();
-    const token = localStorage.getItem("token");
 
     const [designData, setDesignData] = useState(null);
     const [runHistory, setRunHistory] = useState([]);
@@ -1102,35 +1105,16 @@ const PurlinGirtPage = () => {
         purlin_spacing_mm: "",
     });
 
-    const fetchDesignRun = useCallback(async (id) => {
-        try {
-            const res = await fetch(`${backendUrl}/boq/purlin-girt-design/${id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            const json = await res.json();
-            if (!res.ok) {
-                throw new Error(json.detail || "Failed to fetch design run.");
-            }
-            return json.data;
-        } catch (err) {
-            console.error("Error fetching design run:", err);
-            throw err;
-        }
-    }, [token]);
+    const fetchDesignRun = useCallback((id) => getPurlinDesign(id), []);
 
     const fetchRunHistory = useCallback(async () => {
         try {
-            const res = await fetch(`${backendUrl}/boq/purlin-girt-design/project/${projectId}?limit=20`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            const json = await res.json();
-            if (json.success && json.data) {
-                setRunHistory(json.data);
-            }
+            setRunHistory(await listPurlinDesigns(projectId, { limit: 20 }));
         } catch (err) {
+            console.error("Error fetching design run:", err);
             console.warn("Failed to fetch run history:", err);
         }
-    }, [projectId, token]);
+    }, [projectId]);
 
     useEffect(() => {
         const load = async () => {
@@ -1148,7 +1132,7 @@ const PurlinGirtPage = () => {
             }
         };
         load();
-    }, [designRunId, fetchDesignRun, fetchRunHistory, token]);
+    }, [designRunId, fetchDesignRun, fetchRunHistory]);
 
     const handleRerun = async () => {
         const activeOverrides = Object.fromEntries(
@@ -1173,27 +1157,11 @@ const PurlinGirtPage = () => {
 
         setRerunLoading(true);
         try {
-            const res = await fetch(`${backendUrl}/boq/calculate-purlin-girt-design`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({
-                    project_id: projectId,
-                    process_id: designData?.process_id,
-                    run_id: designData?.boq_run_id,
-                    overrides: activeOverrides,
-                }),
-            });
-            const json = await res.json();
-            if (!res.ok) {
-                throw new Error(json.detail || "Failed to run purlin & girt design.");
-            }
+            const windRunId = designData?.wind_run_id || designData?.source_wind_run_id || designData?.wind_run?.run_id;
+            if (!windRunId) throw new Error("This design has no linked wind run to recalculate from.");
+            const result = await calculatePurlinGirt({ projectId, windRunId, overrides: activeOverrides });
             toast.success("Purlin & Girt design completed!");
-            if (json.data?.design_run_id) {
-                navigate(`/projects/${projectId}/purlin-girt/${json.data.design_run_id}`);
-            }
+            if (result.design_run_id) navigate(`/projects/${projectId}/purlin-girt/${result.design_run_id}`);
         } catch (err) {
             console.error("Re-run error:", err);
             toast.error(err.message || "Re-run failed.");
@@ -1205,14 +1173,7 @@ const PurlinGirtPage = () => {
     const handleDeleteRun = async (runId) => {
         setDeleteLoading(true);
         try {
-            const res = await fetch(`${backendUrl}/boq/purlin-girt-design/${runId}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (!res.ok) {
-                const json = await res.json().catch(() => ({}));
-                throw new Error(json.detail || "Failed to delete design run.");
-            }
+            await deletePurlinDesign(runId);
             toast.success("Design run deleted.");
             if (runId === designRunId) {
                 navigate(-1);
@@ -1230,14 +1191,7 @@ const PurlinGirtPage = () => {
     const handleDeleteAllRuns = async () => {
         setDeleteAllLoading(true);
         try {
-            const res = await fetch(`${backendUrl}/boq/purlin-girt-design/project/${projectId}`, {
-                method: "DELETE",
-                headers: { Authorization: `Bearer ${token}` },
-            });
-            if (!res.ok) {
-                const json = await res.json().catch(() => ({}));
-                throw new Error(json.detail || "Failed to delete all design runs.");
-            }
+            await deleteProjectPurlinDesigns(projectId);
             toast.success("All design runs deleted.");
             navigate(-1);
         } catch (err) {
@@ -1252,22 +1206,11 @@ const PurlinGirtPage = () => {
         if (Object.keys(manualOverrides).length === 0) return;
         setSaveOverridesLoading(true);
         try {
-            const res = await fetch(`${backendUrl}/boq/purlin-girt-design/${designRunId}/override`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ manual_overrides: manualOverrides }),
-            });
-            const json = await res.json();
-            if (!res.ok) {
-                throw new Error(json.detail || "Failed to save overrides.");
-            }
+            const updated = await overridePurlinDesign(designRunId, manualOverrides);
             toast.success("Manual overrides saved successfully.");
             // Refresh data to show persisted overrides
-            if (json.data) {
-                setDesignData(json.data);
+            if (updated) {
+                setDesignData(updated);
                 setManualOverrides({});
             }
         } catch (err) {
@@ -1662,7 +1605,7 @@ const PurlinGirtPage = () => {
 
     if (loading) {
         return (
-            <div className="tw-min-h-screen tw-flex tw-items-center tw-justify-center tw-bg-gray-50">
+            <div className="purlin-legacy tw-min-h-screen tw-flex tw-items-center tw-justify-center tw-bg-gray-50">
                 <div className="tw-flex tw-flex-col tw-items-center tw-gap-3">
                     <Loader2 size={32} className="tw-animate-spin tw-text-blue-600" />
                     <p className="tw-text-sm tw-text-gray-600">Loading design results...</p>
@@ -1673,7 +1616,7 @@ const PurlinGirtPage = () => {
 
     if (error) {
         return (
-            <div className="tw-min-h-screen tw-flex tw-items-center tw-justify-center tw-bg-gray-50 tw-p-4">
+            <div className="purlin-legacy tw-min-h-screen tw-flex tw-items-center tw-justify-center tw-bg-gray-50 tw-p-4">
                 <div className="tw-bg-white tw-rounded-lg tw-shadow-sm tw-border tw-border-red-200 tw-p-6 tw-max-w-md tw-w-full">
                     <div className="tw-flex tw-items-center tw-gap-2 tw-mb-3">
                         <AlertCircle size={20} className="tw-text-red-500" />
@@ -1699,7 +1642,7 @@ const PurlinGirtPage = () => {
     const failCount = members.filter((m) => !m.all_pass).length;
 
     return (
-        <div className="tw-min-h-screen tw-bg-gray-50">
+        <div className="purlin-legacy tw-min-h-screen tw-bg-gray-50">
             {/* Header */}
             <div className="tw-sticky tw-top-0 tw-z-10 tw-bg-white tw-border-b tw-border-gray-200 tw-px-4 tw-py-3">
                 <div className="tw-max-w-[95%] tw-mx-auto tw-flex tw-items-center tw-justify-between">

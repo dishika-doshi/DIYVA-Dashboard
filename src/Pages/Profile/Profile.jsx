@@ -467,7 +467,7 @@ const Profile = () => {
                             <span
                                 aria-hidden="true"
                                 className="tw-absolute -tw-inset-1 tw-rounded-full"
-                                style={{ background: "conic-gradient(from 0deg, #0a6cff, #8b5cf6, #22d3ee, #0a6cff)", animation: "dx-spin 7s linear infinite", filter: "blur(.3px)" }}
+                                style={{ background: "conic-gradient(from 0deg, #0b4a4c, #d4b06c, #2fa497, #0b4a4c)", animation: "dx-spin 7s linear infinite", filter: "blur(.3px)" }}
                             />
                             <span className="tw-absolute tw-inset-0 tw-overflow-hidden tw-rounded-full" style={{ border: "4px solid var(--surface)", background: "var(--surface-3)" }}>
                                 <img src={user.profilePhoto} alt={initials || "Profile"} className="tw-h-full tw-w-full tw-object-cover" />
@@ -481,7 +481,7 @@ const Profile = () => {
                                 title="Change Avatar"
                                 htmlFor="profile-photo-upload"
                                 className="tw-absolute -tw-bottom-1 -tw-right-1 tw-flex tw-h-8 tw-w-8 tw-cursor-pointer tw-items-center tw-justify-center tw-rounded-full tw-text-white tw-transition-transform hover:tw-scale-110"
-                                style={{ background: "linear-gradient(135deg,#0a6cff,#2ea0ff)", border: "3px solid var(--surface)" }}
+                                style={{ background: "var(--brand-grad)", border: "3px solid var(--surface)" }}
                             >
                                 <Camera size={14} />
                                 <input id="profile-photo-upload" type="file" className="tw-hidden" accept="image/*" onChange={handleProfilePhotoChange} />

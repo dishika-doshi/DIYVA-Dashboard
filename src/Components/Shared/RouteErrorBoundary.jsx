@@ -31,7 +31,7 @@ export default class RouteErrorBoundary extends React.Component {
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
           <button className="dx-btn dx-btn-primary" onClick={() => this.setState({ error: null })}>Try again</button>
-          <button className="dx-btn dx-btn-ghost" onClick={() => window.location.assign("/projects")}>Go to Projects</button>
+          <button className="dx-btn dx-btn-ghost" onClick={() => window.location.assign("/dashboard")}>Go to Dashboard</button>
         </div>
       </div>
     );

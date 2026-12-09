@@ -251,14 +251,6 @@ const LegacyQRFForm = ({ initialData, onSubmit, readOnly = false, selectedProces
 
     const handleFormSubmit = (e, options = { approve: false }) => {
         e.preventDefault();
-        if (options.approve) {
-            const emptyPaths = findAllEmptyInDimGeometry(formData);
-            if (emptyPaths.length > 0) {
-                setWarningPaths(emptyPaths);
-                setShowWarning(true);
-                return;
-            }
-        }
         onSubmit(formData, options);
     };
 
@@ -1338,14 +1330,6 @@ const CategorizedQRFForm = ({ initialData, onSubmit, readOnly = false, selectedP
 
     const handleFormSubmit = (e, options = { approve: false }) => {
         e.preventDefault();
-        if (options.approve) {
-            const emptyPaths = findAllEmptyInDimGeometry(formData);
-            if (emptyPaths.length > 0) {
-                setWarningPaths(emptyPaths);
-                setShowWarning(true);
-                return;
-            }
-        }
         onSubmit(formData, options);
     };
 

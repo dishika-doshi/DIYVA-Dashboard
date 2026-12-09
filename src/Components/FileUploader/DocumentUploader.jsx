@@ -23,7 +23,9 @@ async function readJson(res) {
   return res.json().catch(() => ({}));
 }
 
-export default function DocumentUploader({ projectId, onUploaded, compact = false }) {
+// `fill`: lives inside a fixed-size card (Extraction page). The card never grows when files are queued:
+// the drop area shrinks to a strip, the file list scrolls on its own and the Upload bar stays pinned.
+export default function DocumentUploader({ projectId, onUploaded, compact = false, fill = false }) {
   const [pending, setPending] = useState([]);
   const [existingNames, setExistingNames] = useState([]);
   const [uploading, setUploading] = useState(false);
@@ -156,7 +158,13 @@ export default function DocumentUploader({ projectId, onUploaded, compact = fals
   };
 
   return (
-    <div className="dx-card" style={{ padding: compact ? 14 : 20 }}>
+    <div className={fill ? "pf-up" : "dx-card"} style={fill ? undefined : { padding: compact ? 10 : 20, flexShrink: 0 }}>
+      {fill && (
+        <div className="pf-card-head" style={{ padding: "0 0 2px" }}>
+          <h3>Upload documents</h3>
+          {pending.length > 0 && <span className="pf-count">{pending.length}</span>}
+        </div>
+      )}
       <div
         role="button"
         tabIndex={0}
@@ -167,16 +175,25 @@ export default function DocumentUploader({ projectId, onUploaded, compact = fals
         onDragOver={(e) => e.preventDefault()}
         onDragLeave={(e) => { e.preventDefault(); setDragActive(false); }}
         onDrop={onDrop}
+        className={fill ? "pf-drop" : undefined}
         style={{
           border: `2px dashed ${dragActive ? "var(--brand)" : "var(--line)"}`,
-          background: dragActive ? "var(--brand-soft, rgba(10,108,255,.07))" : "transparent",
-          borderRadius: 14, padding: compact ? 16 : 28, textAlign: "center", cursor: "pointer",
+          background: dragActive ? "var(--brand-soft, rgba(var(--brand-rgb), .07))" : "transparent",
+          borderRadius: 14, padding: compact ? "10px 16px" : 28, textAlign: "center", cursor: "pointer",
+          ...(compact ? { display: "flex", alignItems: "center", justifyContent: "center", gap: 14, flexWrap: "wrap" } : {}),
+          ...(fill
+            ? pending.length > 0
+              ? { flex: "0 0 auto", padding: "12px 16px", display: "flex", alignItems: "center", justifyContent: "center", gap: 14, flexWrap: "wrap" }
+              : { flex: 1, minHeight: 150, padding: 24, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6 }
+            : {}),
         }}
       >
-        <UploadCloud size={30} style={{ color: "var(--brand)", margin: "0 auto 6px", display: "block" }} />
-        <div style={{ fontWeight: 700, color: "var(--text)" }}>Drop documents here or click to browse</div>
-        <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: 4 }}>
-          {ALLOWED_TYPES.join("  ")} — zip files are unpacked automatically
+        <UploadCloud className={fill && !pending.length ? "pf-drop-icon" : undefined} size={fill ? (pending.length ? 24 : 36) : compact ? 24 : 30} style={{ color: "var(--brand)", margin: compact || fill ? 0 : "0 auto 6px", display: "block", flexShrink: 0 }} />
+        <div>
+          <div style={{ fontWeight: 700, color: "var(--text)" }}>Drop documents here or click to browse</div>
+          <div style={{ fontSize: 12, color: "var(--text-3)", marginTop: compact ? 2 : 4 }}>
+            {ALLOWED_TYPES.join("  ")} — zip files are unpacked automatically
+          </div>
         </div>
         <input
           ref={inputRef}
@@ -195,7 +212,8 @@ export default function DocumentUploader({ projectId, onUploaded, compact = fals
       )}
 
       {pending.length > 0 && (
-        <div style={{ marginTop: 14, display: "grid", gap: 8 }}>
+        <div style={fill ? { display: "flex", flexDirection: "column", flex: 1, minHeight: 0, gap: 10 } : { marginTop: 14, display: "grid", gap: 8 }}>
+          <div className={fill ? "pf-up-list thin-scroll" : undefined} style={fill ? undefined : { display: "contents" }}>
           {pending.map((p) => (
             <div key={p.id} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "10px 12px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -238,7 +256,8 @@ export default function DocumentUploader({ projectId, onUploaded, compact = fals
               )}
             </div>
           ))}
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexShrink: 0 }}>
             <button className="dx-btn dx-btn-ghost dx-btn-sm" disabled={uploading} onClick={() => setPending([])}>Clear</button>
             <button className="dx-btn dx-btn-primary dx-btn-sm" disabled={uploading || allowed.length === 0 || !notesValid} onClick={upload}>
               {uploading ? <Loader2 size={14} className="tw-animate-spin" /> : <UploadCloud size={14} />}

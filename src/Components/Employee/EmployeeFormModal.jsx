@@ -656,7 +656,7 @@ const EmployeeFormModal = ({ isOpen, onClose, onSubmit, editingEmployee }) => {
           <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '20px 24px 14px' }}>
             <span
               aria-hidden="true"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 50, height: 50, borderRadius: 18, flexShrink: 0, color: '#fff', fontSize: 18, fontWeight: 700, background: 'linear-gradient(135deg,#0a6cff,#7c5cff)', boxShadow: '0 10px 22px -10px rgba(10,108,255,.7)' }}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 50, height: 50, borderRadius: 18, flexShrink: 0, color: '#fff', fontSize: 18, fontWeight: 700, background: 'var(--brand-grad)', boxShadow: '0 10px 22px -10px rgba(var(--brand-rgb), .7)' }}
             >
               {initials || (editingEmployee ? <Pencil size={21} /> : <UserPlus size={22} />)}
             </span>

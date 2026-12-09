@@ -333,7 +333,21 @@ const route = (method, pattern, handler) => {
 };
 
 /* --- users ---------------------------------------------------------------- */
-route("GET", "/users/get-user-by-id", () => ({ user: USERS[0] }));
+route("GET", "/users/get-user-by-id", () => ({ user: { ...USERS[0], ...(getDb().profile || {}) } }));
+// Profile screen "Save changes": keep the edit in the mock db so it survives a reload.
+route("PATCH", "/users/update-user/:id", ({ body }) => {
+  const d = getDb();
+  const b = body || {};
+  d.profile = {
+    ...(d.profile || {}),
+    ...(b.first_name !== undefined && { first_name: b.first_name }),
+    ...(b.last_name !== undefined && { last_name: b.last_name }),
+    ...(b.phone_numbers !== undefined && { phone_numbers: b.phone_numbers }),
+    ...(b.departments !== undefined && { departments: b.departments }),
+  };
+  save();
+  return ok({ message: "Profile updated (mock).", user: { ...USERS[0], ...d.profile } });
+});
 route("GET", "/users/get-users-company-by-id", () => ({ users: getDb().users }));
 
 /* --- projects ------------------------------------------------------------- */
@@ -415,6 +429,15 @@ route("POST", "/project/upload-initial-project-file", ({ form }) => {
   });
   save();
   return { successful_uploads, failed_uploads: [], success: true };
+});
+
+route("DELETE", "/project/:projectId/files/:fileId", ({ params }) => {
+  const d = getDb();
+  const before = (d.files[params.projectId] || []).length;
+  d.files[params.projectId] = (d.files[params.projectId] || []).filter((f) => f.file_id !== params.fileId);
+  if (d.files[params.projectId].length === before) throw new MockHttpError(404, "File not found");
+  save();
+  return ok({ message: "File deleted." });
 });
 
 /* --- processed documents -------------------------------------------------- */

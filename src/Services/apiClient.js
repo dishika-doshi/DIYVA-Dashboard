@@ -11,7 +11,7 @@ export const TOKEN_REFRESHED_EVENT = "diyva:token-refreshed";
 
 let refreshInFlight = null;
 
-async function refreshAccessToken() {
+export async function refreshAccessToken() {
   if (!refreshInFlight) {
     refreshInFlight = (async () => {
       try {
@@ -44,7 +44,19 @@ async function refreshAccessToken() {
 
 const isMockApiUrl = (value) => {
   try {
-    return new URL(value, window.location.href).pathname.startsWith("/api/v1/");
+    // Only same-origin /api/v1 calls belong to the mock backend; the DIY Wind API lives on its own origin.
+    const url = new URL(value, window.location.href);
+    return url.origin === window.location.origin && url.pathname.startsWith("/api/v1/");
+  } catch {
+    return false;
+  }
+};
+
+// Mock mode blocks cross-origin requests, except to the configured DIY Wind API.
+const isAllowedExternal = (value) => {
+  if (!env.windApiUrl) return false;
+  try {
+    return new URL(value, window.location.href).origin === new URL(env.windApiUrl).origin;
   } catch {
     return false;
   }
@@ -90,7 +102,7 @@ export function installApiClient({ mockMode = false } = {}) {
     window.fetch = async (input, init = {}) => {
       const url = typeof input === "string" ? input : input?.url || "";
       if (!isMockApiUrl(url)) {
-        if (new URL(url, window.location.href).origin !== window.location.origin) {
+        if (new URL(url, window.location.href).origin !== window.location.origin && !isAllowedExternal(url)) {
           throw new Error("External network requests are disabled in mock mode.");
         }
         return nativeFetch(input, init);

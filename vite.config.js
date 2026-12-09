@@ -36,6 +36,17 @@ export default defineConfig({
       ".devtunnels.ms", // any dev tunnel, e.g. hc7trzkh-5173.inc1.devtunnels.ms
     ],
 
+    // Keep the browser on the HTTPS frontend origin while the engineering API runs on LAN HTTP.
+    proxy: {
+      "/engineering-api": {
+        target: "http://192.168.31.64:8000",
+        changeOrigin: true,
+        timeout: 300000,
+        proxyTimeout: 300000,
+        rewrite: (path) => path.replace(/^\/engineering-api/, ""),
+      },
+    },
+
     // Lets hot reload connect through the tunnel's HTTPS port.
     ...(viaTunnel ? { hmr: { clientPort: 443 } } : {}),
   },

@@ -1,10 +1,7 @@
 import React, { useCallback, useEffect, useState, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
 import { listProcesses, listWindRuns, purlinPrerequisite, windPrerequisite, runId as runIdOf } from "../../Services/workflowApi";
 import { useLiveProcesses } from "../../hooks/useLiveProcesses";
 import { useRecoilState, useRecoilValue } from "recoil";
-import { saveAs } from "file-saver";
-import XLSX from "xlsx-js-style";
 import {
     FileIcon,
     Loader2,
@@ -15,267 +12,43 @@ import {
     MoreVertical,
     Share2,
     Trash2,
+    History,
+    Search,
 } from "lucide-react";
-import HumanVerification from "../Forms/HumanVerification";
 import { backendUrl, file_server_url } from "../../Utils/constant";
 import { toast } from "react-toastify";
-import EditProcessModal from "./EditProcessModal";
+import { AnimatePresence } from "framer-motion";
 import ProcessHistoryModal from "./ProcessHistoryModal";
+import ExtractionScreen from "./ExtractionScreen";
+import "../../Styles/extraction.css";
+import ConfirmDialog from "../Shared/ConfirmDialog";
+import { generateExcel } from "../../Utils/qrfExcel";
 import { formatDate } from "../../Utils/Functions/utils";
 import _ from "lodash";
 import { useLocation, useNavigate } from "react-router-dom";
-import { userRoleState, userAccountState, userIdState, userDetailsState } from "../../State/User";
+import { userRoleState, userAccountState, userIdState } from "../../State/User";
 import OutsideClickHandler from "../../hooks/OutsideClickHandler";
 import { processListLoadingState } from "../../Services/process";
-import { deleteProcess } from "../../Services/projectApi";
+import { deleteProcess, deleteProjectFile } from "../../Services/projectApi";
 import {
     submitQrfToStaad,
     getStaadJobStatus,
     downloadStaadResults,
 } from "../../Services/staadApi";
 
-// ==================== EXCEL STYLES ====================
-// Color palette matching template.xlsx
-const XL_STYLES = {
-    // Red section header (like "General Data", "Building Description")
-    sectionHeader: {
-        font: { bold: true, sz: 12, color: { rgb: 'FFFFFFFF' } },
-        fill: { patternType: 'solid', fgColor: { rgb: 'FFC00000' } },
-        alignment: { horizontal: 'center', vertical: 'center' },
-        border: {
-            top: { style: 'thin', color: { rgb: 'FFA0A0A0' } },
-            bottom: { style: 'thin', color: { rgb: 'FFA0A0A0' } },
-            left: { style: 'thin', color: { rgb: 'FFA0A0A0' } },
-            right: { style: 'thin', color: { rgb: 'FFA0A0A0' } },
-        },
-    },
-    // Pink sub-section header (like "Building Parameters", "Canopy")
-    subHeader: {
-        font: { bold: true, sz: 11, color: { rgb: 'FF000000' } },
-        fill: { patternType: 'solid', fgColor: { rgb: 'FFFEDEE0' } },
-        alignment: { horizontal: 'center', vertical: 'center' },
-        border: {
-            top: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-        },
-    },
-    // Table header for object arrays
-    tableHeader: {
-        font: { bold: true, sz: 10, color: { rgb: 'FF374151' } },
-        fill: { patternType: 'solid', fgColor: { rgb: 'FFF3F4F6' } },
-        alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
-        border: {
-            top: { style: 'medium', color: { rgb: 'FF9CA3AF' } },
-            bottom: { style: 'medium', color: { rgb: 'FF9CA3AF' } },
-            left: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-        },
-    },
-    // Regular data cell
-    cell: {
-        font: { sz: 10, color: { rgb: 'FF1F2937' } },
-        alignment: { vertical: 'center', wrapText: true },
-        border: {
-            top: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-        },
-    },
-    // Bold label cell (parameter names)
-    labelCell: {
-        font: { bold: true, sz: 10, color: { rgb: 'FF1F2937' } },
-        alignment: { vertical: 'center', wrapText: true },
-        border: {
-            top: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            bottom: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            left: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-            right: { style: 'thin', color: { rgb: 'FFD1D5DB' } },
-        },
-    },
-};
-
-const CATEGORY_LABELS = {
-    'category_1_header_metadata': 'Header Metadata',
-    'category_2_client_project_info': 'Client & Project Info',
-    'category_3_building_identification': 'Building Identification',
-    'category_4_dimensions_geometry': 'Dimensions & Geometry',
-    'category_5_structural_components': 'Structural Components',
-    'category_6_sheeting': 'Sheeting',
-    'category_7_pipe_rack_cable_tray': 'Pipe Rack / Cable Tray',
-    'category_8_accessories': 'Accessories',
-    'category_9_crane_details': 'Crane Details',
-    'category_10_canopy_details': 'Canopy Details',
-    'category_11_mezzanine_floor': 'Mezzanine Floor',
-    'category_12_surface_preparation': 'Surface Preparation',
-    'category_13_painting_details': 'Painting Details',
-    'category_14_additional_structure': 'Additional Structure',
-    'category_15_design_data': 'Design Data',
-    'category_16_special_notes': 'Special Notes',
-    'category_17_quality_specifications': 'Quality Specifications',
-    'category_18_material_specification': 'Material Specification',
-    'category_19_material_description': 'Material Description',
-    'category_20_client_responsibilities': 'Client Responsibilities',
-    'category_21_marketing_contact': 'Marketing Contact',
-    'category_22_existing_structure': 'Existing Structure',
-    'joint_coordinates': 'Joint Coordinates',
-    'staad_pro_mapping': 'STAAD Pro Mapping',
-    '_metadata': 'System Metadata',
-};
-
-const detectQRFFormat = (data) => {
-    if (!data) return 'unknown';
-    if (data.meta && data.sections) return 'legacy';
-    const hasCategories = (obj) => obj && typeof obj === 'object' && Object.keys(obj).some(k => k.startsWith('category_'));
-    if (hasCategories(data.output)) return 'categorized';
-    if (hasCategories(data)) return 'categorized';
-    return 'unknown';
-};
-
-const getCategorizedRoot = (data) => {
-    const hasCategories = (obj) => obj && typeof obj === 'object' && Object.keys(obj).some(k => k.startsWith('category_'));
-    if (hasCategories(data.output)) return data.output;
-    if (hasCategories(data)) return data;
-    return null;
-};
-
-const applyStylesToWorksheet = (ws, rowStyles, merges) => {
-    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
-    rowStyles.forEach((styleDef, rowIndex) => {
-        if (!styleDef) return;
-        if (typeof styleDef === 'string') {
-            const style = XL_STYLES[styleDef];
-            if (!style) return;
-            for (let c = range.s.c; c <= range.e.c; c++) {
-                const cellRef = XLSX.utils.encode_cell({ r: rowIndex, c });
-                if (ws[cellRef]) ws[cellRef].s = style;
-            }
-        } else if (typeof styleDef === 'object') {
-            Object.entries(styleDef).forEach(([colStr, styleKey]) => {
-                const col = parseInt(colStr);
-                const style = XL_STYLES[styleKey];
-                if (!style) return;
-                const cellRef = XLSX.utils.encode_cell({ r: rowIndex, c: col });
-                if (ws[cellRef]) ws[cellRef].s = style;
-            });
-        }
-    });
-    // Apply merges
-    if (merges && merges.length > 0) {
-        ws['!merges'] = merges;
-    }
-};
-
-// Helper to add a merge for A-H on a given row
-const addMerge = (merges, rowIndex) => {
-    merges.push({ s: { r: rowIndex, c: 0 }, e: { r: rowIndex, c: 7 } });
-};
-
-const exportCategorizedValue = (value, ws_data, rowStyles, merges, depth = 0) => {
-    if (value === null || value === undefined) {
-        ws_data.push(['N/A']);
-        rowStyles.push('cell');
-        return;
-    }
-    if (Array.isArray(value)) {
-        if (value.length === 0) {
-            ws_data.push(['Empty']);
-            rowStyles.push('cell');
-            return;
-        }
-        const isPrimitiveArray = value.every(v => typeof v !== 'object' || v === null);
-        if (isPrimitiveArray) {
-            value.forEach((v, i) => {
-                ws_data.push([`Item ${i + 1}`, v]);
-                rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-            });
-        } else {
-            // Check if all items are flat objects (no nested objects/arrays)
-            const allFlatObjects = value.every(item =>
-                typeof item === 'object' && item !== null &&
-                Object.values(item).every(v =>
-                    v === null || typeof v !== 'object'
-                )
-            );
-
-            if (allFlatObjects) {
-                // Render as a proper table with headers — nested depth, don't hide
-                const allKeys = [...new Set(value.flatMap(item => Object.keys(item)))];
-                ws_data.push(allKeys.map(k => _.startCase(k)));
-                rowStyles.push('tableHeader');
-                value.forEach(item => {
-                    ws_data.push(allKeys.map(k => item[k] ?? ''));
-                    rowStyles.push('cell');
-                });
-            } else {
-                // Mixed or nested objects — render as labeled groups
-                value.forEach((item, index) => {
-                    const rowIdx = ws_data.length;
-                    ws_data.push([`Item ${index + 1}`]);
-                    rowStyles.push('subHeader');
-                    addMerge(merges, rowIdx);
-                    if (typeof item === 'object' && item !== null) {
-                        // Nested items: depth+1, don't hide
-                        Object.entries(item).forEach(([k, v]) => {
-                            if (Array.isArray(v) || (typeof v === 'object' && v !== null)) {
-                                const subRowIdx = ws_data.length;
-                                ws_data.push([_.startCase(k)]);
-                                rowStyles.push('subHeader');
-                                addMerge(merges, subRowIdx);
-                                exportCategorizedValue(v, ws_data, rowStyles, merges, depth + 1);
-                            } else {
-                                ws_data.push([_.startCase(k), v]);
-                                rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-                            }
-                        });
-                    } else {
-                        ws_data.push(['', item]);
-                        rowStyles.push('cell');
-                    }
-                    ws_data.push([]);
-                    rowStyles.push(null);
-                });
-            }
-        }
-    } else if (typeof value === 'object') {
-        const entries = Object.entries(value);
-        entries.forEach(([key, val]) => {
-            if (Array.isArray(val) || (typeof val === 'object' && val !== null)) {
-                const rowIdx = ws_data.length;
-                ws_data.push([_.startCase(key)]);
-                rowStyles.push('subHeader');
-                addMerge(merges, rowIdx);
-                exportCategorizedValue(val, ws_data, rowStyles, merges, depth + 1);
-                ws_data.push([]);
-                rowStyles.push(null);
-            } else {
-                ws_data.push([_.startCase(key), val]);
-                rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-            }
-        });
-    } else {
-        ws_data.push(['', value]);
-        rowStyles.push('cell');
-    }
-};
-
-export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileIds, onOpenSummary }) {
+export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileIds, onOpenSummary, uploader }) {
     const token = localStorage.getItem("token");
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const userRole = useRecoilValue(userRoleState);
     const userAccount = useRecoilValue(userAccountState);
     const userId = useRecoilValue(userIdState);
-    const userDetails = useRecoilValue(userDetailsState);
     const isReadOnly = userRole === "customer" || userRole === "employee" || userAccount?.account_type === "customer";
 
     // State management
     const [allFiles, setAllFiles] = useState([]);
     const [filteredFiles, setFilteredFiles] = useState([]);
     const [searchQuery, setSearchQuery] = useState("");
-    const [selectedUploader, setSelectedUploader] = useState("");
 
     const [processes, setProcesses] = useState([]);
     const [selectedFiles, setSelectedFiles] = useState([]);
@@ -294,35 +67,21 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
     const [purlinGirtCalcLoading, setPurlinGirtCalcLoading] = useState(false);
     const [deleteWindLoading, setDeleteWindLoading] = useState(false);
     const [deleteAllLoading, setDeleteAllLoading] = useState(false);
-    const [checkingViewId, setCheckingViewId] = useState(null);
+    const [fileToDelete, setFileToDelete] = useState(null);
+    const [deletingFile, setDeletingFile] = useState(false);
 
-    const [stage, setStage] = useState(null);
-
-    const [originalData, setOriginalData] = useState(null);
-    const [editedData, setEditedData] = useState(null);
-    const [changes, setChanges] = useState([]);
-    const [selectedProcess, setSelectedProcess] = useState(null);
-    const [notes, setNotes] = useState({});
-    const DRAFT_KEY = `diyva.drafts.${projectId}`;
-    const [drafts, setDrafts] = useState(() => {
-        try {
-            return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "{}").drafts || {};
-        } catch {
-            return {};
-        }
-    });
     const [showProcessConfirmationPopup, setShowProcessConfirmationPopup] = useState(false);
+    // The upload card turns into the AI screening stage while a run is being started/processed.
+    const [screening, setScreening] = useState(null); // { files: string[], apiDone: boolean }
     const [processFileType, setProcessFileType] = useState("qrf");
     const [showProcessHistory, setShowProcessHistory] = useState(false);
     const [selectedProcessForHistory, setSelectedProcessForHistory] = useState(null);
-    const [approveAfterSave, setApproveAfterSave] = useState(false);
     const [showSharePopup, setShowSharePopup] = useState(false);
     const [processToShare, setProcessToShare] = useState(null);
     const [selectedPartners, setSelectedPartners] = useState([]);
     const [openActionMenu, setOpenActionMenu] = useState(null);
     // Wind-load runs per process, always read from the backend (never remembered locally).
     const [windRunsByProcess, setWindRunsByProcess] = useState({});
-    const [searchParams, setSearchParams] = useSearchParams();
     const [menuPlacement, setMenuPlacement] = useState("bottom");
     const [highlightedProcessId, setHighlightedProcessId] = useState(null);
     const actionMenuTriggerRef = useRef(null);
@@ -552,52 +311,9 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
     }, [projectId]);
     useLiveProcesses({ projectId, processes, refresh: quietRefresh });
 
-    // Saved drafts survive a refresh (per project, this browser session). A draft is
-    // dropped once a newer revision of its document exists, so it can never overwrite it.
-    useEffect(() => {
-        if (!projectId) return;
-        try {
-            const stored = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "{}");
-            const versions = { ...(stored.versions || {}) };
-            const stale = [];
-            processes.forEach((p) => {
-                if (!drafts[p.process_id]) return;
-                if (versions[p.process_id] === undefined) versions[p.process_id] = p.version;
-                else if (versions[p.process_id] !== p.version) stale.push(p.process_id);
-            });
-            if (stale.length) {
-                setDrafts((prev) => {
-                    const next = { ...prev };
-                    stale.forEach((id) => delete next[id]);
-                    return next;
-                });
-                stale.forEach((id) => delete versions[id]);
-            }
-            sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ drafts, versions }));
-        } catch {
-            /* storage unavailable or full: drafts stay in memory only */
-        }
-    }, [drafts, processes, projectId, DRAFT_KEY]);
-
-    // Warn before leaving the page with edits that have not been saved.
-    const hasUnsavedEdits = !!(editedData && originalData && !_.isEqual(editedData, originalData));
-    useEffect(() => {
-        if (!hasUnsavedEdits) return undefined;
-        const warn = (e) => {
-            e.preventDefault();
-            e.returnValue = "";
-        };
-        window.addEventListener("beforeunload", warn);
-        return () => window.removeEventListener("beforeunload", warn);
-    }, [hasUnsavedEdits]);
-
     // Apply filters whenever they change
     useEffect(() => {
         let files = [...allFiles];
-
-        if (selectedUploader) {
-            files = files.filter((file) => file.companyName === selectedUploader);
-        }
 
         if (searchQuery) {
             const lowercasedQuery = searchQuery.toLowerCase();
@@ -608,7 +324,7 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
             );
         }
         setFilteredFiles(files);
-    }, [searchQuery, selectedUploader, allFiles]);
+    }, [searchQuery, allFiles]);
 
     const toggleSelect = (fileId) => {
         setSelectedFiles((prev) =>
@@ -619,14 +335,18 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
     };
 
     const handleCreateProcess = () => {
-        if (!selectedFiles.length) return;
-        setShowProcessConfirmationPopup(true);
+        if (!selectedFiles.length || screening) return;
+        startProcessing();
     };
 
     // ✅ START PROCESSING - API 3 (process-files)
     const startProcessing = async () => {
         // console.log("File type selected for processing:", processFileType);
         setProcessFilesLoading(true);
+        setScreening({
+            files: allFiles.filter((f) => selectedFiles.includes(f.file_id)).map((f) => f.filename),
+            apiDone: false,
+        });
 
         const filesPayload = selectedFiles.map((file_id) => file_id);
         // console.log("filesPayload ", filesPayload);
@@ -654,9 +374,11 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
 
             await loadProcesses();
             setSelectedFiles([]);
+            setScreening((s) => (s ? { ...s, apiDone: true } : s));
             toast.success("Files processing started!");
         } catch (err) {
             console.error(err);
+            setScreening(null);
             toast.error(err.message || "Failed to process files");
         } finally {
             setProcessFilesLoading(false);
@@ -684,261 +406,6 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
             toast.error(`An error occurred: ${err.message}`);
         } finally {
             setRemovingFailedLoading(false);
-        }
-    };
-
-    const normalizeQrfData = (data) => {
-        if (!data || typeof data !== "object") return data;
-        const normalized = _.cloneDeep(data);
-        // Mirror the normalization QRFForm performs on initialData so that the
-        // diff baseline matches the form state. Without this, field_mapping_rules
-        // get merged into the root of editedData but not originalData, causing
-        // every mapped category to appear as a change even when untouched.
-        if (normalized.field_mapping_rules && typeof normalized.field_mapping_rules === "object") {
-            Object.entries(normalized.field_mapping_rules).forEach(([key, value]) => {
-                if (key.startsWith("category_") && value !== null && value !== undefined) {
-                    normalized[key] = value;
-                }
-            });
-        }
-        return normalized;
-    };
-
-    const handleView = (process, readOnly) => {
-        // console.log("****************", process);
-        if (process.process_type.toLowerCase() !== "qrf" && process.process_type.toLowerCase() !== "boq") {
-            toast.warn("Verification for this file type is not yet supported.");
-            return;
-        }
-        setSelectedProcess(process);
-        const normalizedOriginal = normalizeQrfData(process.process_json);
-        setOriginalData(normalizedOriginal);
-        if (drafts[process.process_id]) {
-            setEditedData(drafts[process.process_id]);
-            // console.log("inside if");
-        } else {
-            setEditedData(normalizedOriginal);
-            // console.log("inside else");
-        }
-        setStage(readOnly ? "reviewing" : "editing");
-    };
-
-    const handleFormSubmit = (data, options = { approve: false }) => {
-        setApproveAfterSave(options.approve || false);
-        const detectedChanges = diffFields(originalData, data);
-        setEditedData(data);
-        setDrafts((prev) => ({ ...prev, [selectedProcess.process_id]: data }));
-        setChanges(detectedChanges);
-        setStage("reviewing");
-        setNotes({});
-    };
-
-    const handleApproveProcessFile = async (processId) => {
-        if (isReadOnly) throw new Error("Your role cannot approve QRF data.");
-        const approveRes = await fetch(
-            `${backendUrl}/project/approve-process-file/${projectId}/${processId}`,
-            {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-            }
-        );
-        const approveData = await approveRes.json().catch(() => ({}));
-        if (!approveRes.ok) {
-            throw new Error(
-                approveData.message || "Failed to approve process file."
-            );
-        }
-        return approveData;
-    };
-
-    const getAllEmptyDimGeoPaths = (data) => {
-        if (!data || typeof data !== 'object') return [];
-        const isEmpty = (v) => v === null || v === undefined || (typeof v === 'string' && (v.trim() === '' || v.trim().toUpperCase() === 'NA' || v.trim().toUpperCase() === 'N/A'));
-        const paths = [];
-        const walk = (obj, path) => {
-            if (Array.isArray(obj)) {
-                for (let i = 0; i < obj.length; i++) {
-                    walk(obj[i], `${path}[${i}]`);
-                }
-            } else if (obj && typeof obj === 'object') {
-                for (const [k, v] of Object.entries(obj)) {
-                    walk(v, path ? `${path}.${k}` : k);
-                }
-            } else {
-                const lower = path.toLowerCase();
-                // Mandatory: ALL Client & Project Info fields + only areas[*] under Dimensions & Geometry
-                const isClientProject = lower.includes('category_2_client_project_info') || lower.includes('client & project info');
-                const isDimGeo = lower.includes('category_4_dimensions_geometry') || lower.includes('dimension') || lower.includes('geometry');
-                const isMandatory = isClientProject || (isDimGeo && lower.includes('areas['));
-                if (isMandatory && isEmpty(obj)) {
-                    paths.push(path);
-                }
-            }
-        };
-        walk(data, '');
-        return paths;
-    };
-
-    const flashEmptyCells = (paths) => {
-        setTimeout(() => {
-            paths.forEach((path, idx) => {
-                const el = document.querySelector(`[data-qrf-path="${path}"]`);
-                if (el) {
-                    if (idx === 0) {
-                        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                        el.focus();
-                    }
-                    // Use inline styles (highest specificity) so :focus classes can't override the red flash
-                    const origBoxShadow = el.style.boxShadow;
-                    const origBorderColor = el.style.borderColor;
-                    el.style.boxShadow = '0 0 0 2px rgb(239, 68, 68)';
-                    el.style.borderColor = 'rgb(239, 68, 68)';
-                    setTimeout(() => {
-                        el.style.boxShadow = origBoxShadow;
-                        el.style.borderColor = origBorderColor;
-                    }, 3000);
-                }
-            });
-        }, 150);
-    };
-
-    // Deep link from the QRF screen: /projects/:id/extraction?review=<process_id>
-    useEffect(() => {
-        const reviewId = searchParams.get("review");
-        if (!reviewId || processes.length === 0) return;
-        const target = processes.find((x) => x.process_id === reviewId);
-        if (target) handleView(target, isReadOnly || target.status === "approved");
-        const next = new URLSearchParams(searchParams);
-        next.delete("review");
-        setSearchParams(next, { replace: true });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [processes, searchParams]);
-
-    // Re-reads the document from the server so a save/approval never overwrites a
-    // revision someone else changed or already approved while this one was open.
-    const fetchCurrentRevision = async (process) => {
-        const latest = (await listProcesses(projectId)).find((x) => x.process_id === process.process_id);
-        if (!latest) throw new Error("This document no longer exists. Refresh the list.");
-        if (latest.version !== process.version) {
-            throw new Error(`A newer revision (v${latest.version}) exists. Close this review and open the latest revision.`);
-        }
-        if (latest.status === "approved") throw new Error("This revision has already been approved.");
-        if (latest.status !== "pending_verification") {
-            throw new Error(`This document is "${String(latest.status).replaceAll("_", " ")}" and cannot be edited now.`);
-        }
-        return latest;
-    };
-
-    const handleVerifyConfirm = async () => {
-        if (!selectedProcess || processFilesLoading) return;
-        if (isReadOnly) {
-            toast.error("Your role can view QRF data but cannot save or approve changes.");
-            return;
-        }
-        if (changes.some((c) => (notes[c.path] || "").trim().length < 10)) {
-            toast.error("Add a note of at least 10 characters for every changed value.");
-            return;
-        }
-
-        if (approveAfterSave) {
-            const emptyPaths = getAllEmptyDimGeoPaths(editedData);
-            if (emptyPaths.length > 0) {
-                toast.error(`Cannot approve: ${emptyPaths.length} Dimension & Geometry field(s) have empty/NA values. Please fill them in before approving.`);
-                setStage("editing");
-                flashEmptyCells(emptyPaths);
-                return;
-            }
-        }
-
-        setProcessFilesLoading(true);
-        let changesSaved = false;
-
-        try {
-            await fetchCurrentRevision(selectedProcess);
-            if (changes.length === 0 && approveAfterSave) {
-                await handleApproveProcessFile(selectedProcess.process_id);
-                toast.success("Process approved successfully!");
-            } else {
-                const comment_json = {
-                    comments: changes.map((change) => ({
-                        path: change.path,
-                        note: notes[change.path],
-                        from: change.from,
-                        to: change.to,
-                        timestamp: new Date().toISOString(),
-                        user_id: userId,
-                        user_name: [userDetails?.first_name, userDetails?.last_name].filter(Boolean).join(" ") || userDetails?.email || undefined,
-                    })),
-                    summary: "Human verification changes submitted.",
-                };
-
-                const payload = {
-                    process_id: selectedProcess.process_id,
-                    project_id: projectId,
-                    process_type: selectedProcess.process_type,
-                    process_json: editedData,
-                    comment_json: comment_json,
-                };
-
-                const res = await fetch(`${backendUrl}/project/update-process-file`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: `Bearer ${token}`,
-                    },
-                    body: JSON.stringify(payload),
-                });
-
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) {
-                    throw new Error(data.message || "Failed to save process file.");
-                }
-
-                // Confirm the save actually persisted, and follow the revision the server now holds.
-                const saved = (await listProcesses(projectId)).find((x) => x.process_id === selectedProcess.process_id);
-                // Only reject a save that visibly did nothing (server data still equals the
-                // pre-edit data); the server may legitimately reshape the saved JSON.
-                if (!saved || _.isEqual(normalizeQrfData(saved.process_json), normalizeQrfData(originalData))) {
-                    throw new Error("The server did not store your changes. Nothing was approved; please retry.");
-                }
-                changesSaved = true;
-                setSelectedProcess(saved);
-                if (approveAfterSave) {
-                    await handleApproveProcessFile(saved.process_id);
-                    toast.success("Process saved and approved successfully!");
-                } else {
-                    toast.success("Process saved successfully!");
-                }
-            }
-
-            await loadProcesses();
-            setDrafts((prev) => {
-                const newDrafts = { ...prev };
-                delete newDrafts[selectedProcess.process_id];
-                return newDrafts;
-            });
-            setStage(null);
-            setSelectedProcess(null);
-            setChanges([]);
-            setNotes({});
-            setEditedData(null);
-            setOriginalData(null);
-            setApproveAfterSave(false);
-        } catch (err) {
-            console.error("Error processing file:", err);
-            if (changesSaved && approveAfterSave) {
-                // Edits are stored; only approval failed. Keep the screen open so
-                // pressing Approve again retries approval without re-saving.
-                setChanges([]);
-                setOriginalData(editedData);
-                toast.error(`Your changes were saved, but approval failed: ${err.message}. Press Approve to retry.`);
-            } else {
-                toast.error(`An error occurred: ${err.message}`);
-            }
-        } finally {
-            setProcessFilesLoading(false);
         }
     };
 
@@ -1234,342 +701,6 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
     };
 
 
-    const generateExcel = (processData) => {
-        if (!processData || !processData.process_json) {
-            alert("No data available to generate Excel.");
-            return;
-        }
-
-        if (processData.process_type === "qrf") {
-            generateQRFExcel(processData);
-        } else if (processData.process_type === "boq") {
-            generateBOQExcel(processData);
-        } else {
-            alert("Unknown process type: " + processData.process_type);
-        }
-    };
-
-
-    const generateQRFExcel = (qrfData) => {
-        if (!qrfData || !qrfData.process_json) {
-            alert("No QRF data available to generate Excel.");
-            return;
-        }
-
-        const qrf = qrfData.process_json;
-        const wb = XLSX.utils.book_new();
-        const ws_data = [];
-        const rowStyles = [];
-        const merges = [];
-
-        // No title row — start directly with content
-
-        const format = detectQRFFormat(qrf);
-
-        if (format === 'legacy') {
-            const { meta, sections, Notes, MarketingContact } = qrf;
-
-            if (meta) {
-                const rowIdx = ws_data.length;
-                ws_data.push(["Meta Information"]);
-                rowStyles.push('sectionHeader');
-                addMerge(merges, rowIdx);
-                Object.entries(meta).forEach(([key, value]) => {
-                    ws_data.push([_.startCase(key), value]);
-                    rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-                });
-                ws_data.push([]);
-                rowStyles.push(null);
-            }
-
-            if (sections) {
-                Object.entries(sections).forEach(([sectionTitle, sectionItems]) => {
-                    const rowIdx = ws_data.length;
-                    ws_data.push([sectionTitle]);
-                    rowStyles.push('sectionHeader');
-                    addMerge(merges, rowIdx);
-                    if (Array.isArray(sectionItems)) {
-                        if (sectionItems.length > 0) {
-                            const keys = Object.keys(sectionItems[0]);
-                            if (keys.length > 0) {
-                                ws_data.push(keys.map(_.startCase));
-                                rowStyles.push('tableHeader');
-                                sectionItems.forEach(item => {
-                                    ws_data.push(keys.map(k => item[k] ?? ''));
-                                    rowStyles.push('cell');
-                                });
-                            }
-                        }
-                    }
-                    ws_data.push([]);
-                    rowStyles.push(null);
-                });
-            }
-
-            if (Notes && Array.isArray(Notes)) {
-                const rowIdx = ws_data.length;
-                ws_data.push(["Notes"]);
-                rowStyles.push('sectionHeader');
-                addMerge(merges, rowIdx);
-                Notes.forEach((note, index) => {
-                    ws_data.push([`Note ${index + 1}`, note]);
-                    rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-                });
-                ws_data.push([]);
-                rowStyles.push(null);
-            }
-
-            if (MarketingContact) {
-                const rowIdx = ws_data.length;
-                ws_data.push(["Marketing Contact"]);
-                rowStyles.push('sectionHeader');
-                addMerge(merges, rowIdx);
-                ws_data.push([MarketingContact]);
-                rowStyles.push('cell');
-                ws_data.push([]);
-                rowStyles.push(null);
-            }
-        } else if (format === 'categorized') {
-            const root = getCategorizedRoot(qrf);
-            const notes = qrf.Notes;
-
-            if (root) {
-                Object.entries(root).forEach(([categoryKey, categoryValue]) => {
-                    const label = CATEGORY_LABELS[categoryKey] || _.startCase(categoryKey);
-                    const rowIdx = ws_data.length;
-                    ws_data.push([label]);
-                    rowStyles.push('sectionHeader');
-                    addMerge(merges, rowIdx);
-                    exportCategorizedValue(categoryValue, ws_data, rowStyles, merges);
-                    ws_data.push([]);
-                    rowStyles.push(null);
-                });
-            }
-
-            if (notes !== undefined) {
-                const rowIdx = ws_data.length;
-                ws_data.push(["Notes"]);
-                rowStyles.push('sectionHeader');
-                addMerge(merges, rowIdx);
-                if (Array.isArray(notes)) {
-                    notes.forEach((note, index) => {
-                        ws_data.push([`Note ${index + 1}`, note]);
-                        rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-                    });
-                } else {
-                    ws_data.push([notes]);
-                    rowStyles.push('cell');
-                }
-                ws_data.push([]);
-                rowStyles.push(null);
-            }
-        } else {
-            const rowIdx = ws_data.length;
-            ws_data.push(["Unknown QRF format - raw data export"]);
-            rowStyles.push('sectionHeader');
-            addMerge(merges, rowIdx);
-            ws_data.push([JSON.stringify(qrf, null, 2)]);
-            rowStyles.push('cell');
-        }
-
-        const ws = XLSX.utils.aoa_to_sheet(ws_data);
-        applyStylesToWorksheet(ws, rowStyles, merges);
-
-        // Auto column widths — narrow for short values, wider for text
-        const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
-        const colWidths = [];
-        for (let c = range.s.c; c <= range.e.c; c++) {
-            let maxLen = 8;
-            let allShort = true;
-            for (let r = range.s.r; r <= range.e.r; r++) {
-                const cellRef = XLSX.utils.encode_cell({ r, c });
-                const cell = ws[cellRef];
-                if (cell && cell.v !== undefined && cell.v !== null) {
-                    const str = String(cell.v);
-                    const len = str.length;
-                    if (len > maxLen) maxLen = len;
-                    if (len > 5) allShort = false;
-                }
-            }
-            let width;
-            if (allShort && maxLen <= 5) {
-                width = Math.max(maxLen + 2, 10); // numbers / single letters
-            } else if (maxLen <= 20) {
-                width = maxLen + 4;
-            } else {
-                width = Math.min(maxLen + 2, 70);
-            }
-            colWidths.push({ wch: width });
-        }
-        ws['!cols'] = colWidths;
-
-        XLSX.utils.book_append_sheet(wb, ws, "QRF");
-
-        const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-        saveAs(
-            new Blob([wbout], { type: "application/octet-stream" }),
-            `QRF_${qrfData.process_id}.xlsx`
-        );
-    };
-
-
-    const generateBOQExcel = (boqData) => {
-        const boq = boqData.process_json;
-        const { meta, sections, MarketingContact } = boq;
-
-        const wb = XLSX.utils.book_new();
-        const ws_data = [];
-        const rowStyles = [];
-        const merges = [];
-
-        // No title row — start directly with content
-
-        // Meta
-        if (meta) {
-            const rowIdx = ws_data.length;
-            ws_data.push(["Project Information"]);
-            rowStyles.push('sectionHeader');
-            addMerge(merges, rowIdx);
-            Object.entries(meta).forEach(([key, value]) => {
-                ws_data.push([_.startCase(key), value]);
-                rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-            });
-            ws_data.push([]);
-            rowStyles.push(null);
-        }
-
-        // Sections
-        if (sections) {
-            Object.entries(sections).forEach(([sectionName, sectionObj]) => {
-                const rowIdx = ws_data.length;
-                ws_data.push([sectionName]);
-                rowStyles.push('sectionHeader');
-                addMerge(merges, rowIdx);
-
-                if (sectionObj.items && sectionObj.items.length > 0) {
-                    const headers = Object.keys(sectionObj.items[0]);
-                    ws_data.push(headers.map(_.startCase));
-                    rowStyles.push('tableHeader');
-
-                    sectionObj.items.forEach(item => {
-                        ws_data.push(headers.map(h => item[h] ?? ''));
-                        rowStyles.push('cell');
-                    });
-                } else {
-                    ws_data.push(["No items"]);
-                    rowStyles.push('cell');
-                }
-
-                // Totals
-                ws_data.push([]);
-                rowStyles.push(null);
-                if (sectionObj.grand_total_weight !== undefined) {
-                    ws_data.push(["Grand Total Weight", sectionObj.grand_total_weight]);
-                    rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-                }
-                if (sectionObj.grand_total_area !== undefined) {
-                    ws_data.push(["Grand Total Area", sectionObj.grand_total_area]);
-                    rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-                }
-                if (sectionObj.grand_unit_rate !== undefined) {
-                    ws_data.push(["Grand Unit Rate", sectionObj.grand_unit_rate]);
-                    rowStyles.push({ 0: 'labelCell', 1: 'cell' });
-                }
-
-                ws_data.push([]);
-                rowStyles.push(null);
-            });
-        }
-
-        // Marketing Contact
-        if (MarketingContact) {
-            const rowIdx = ws_data.length;
-            ws_data.push(["Marketing Contact"]);
-            rowStyles.push('sectionHeader');
-            addMerge(merges, rowIdx);
-            ws_data.push([MarketingContact]);
-            rowStyles.push('cell');
-            ws_data.push([]);
-            rowStyles.push(null);
-        }
-
-        const ws = XLSX.utils.aoa_to_sheet(ws_data);
-        applyStylesToWorksheet(ws, rowStyles, merges);
-
-        const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
-        const colWidths = [];
-        for (let c = range.s.c; c <= range.e.c; c++) {
-            let maxLen = 8;
-            let allShort = true;
-            for (let r = range.s.r; r <= range.e.r; r++) {
-                const cellRef = XLSX.utils.encode_cell({ r, c });
-                const cell = ws[cellRef];
-                if (cell && cell.v !== undefined && cell.v !== null) {
-                    const str = String(cell.v);
-                    const len = str.length;
-                    if (len > maxLen) maxLen = len;
-                    if (len > 5) allShort = false;
-                }
-            }
-            let width;
-            if (allShort && maxLen <= 5) {
-                width = Math.max(maxLen + 2, 10);
-            } else if (maxLen <= 20) {
-                width = maxLen + 4;
-            } else {
-                width = Math.min(maxLen + 2, 70);
-            }
-            colWidths.push({ wch: width });
-        }
-        ws['!cols'] = colWidths;
-
-        XLSX.utils.book_append_sheet(wb, ws, "BOQ");
-
-        const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-        saveAs(
-            new Blob([wbout], { type: "application/octet-stream" }),
-            `BOQ_${boqData.process_id}.xlsx`
-        );
-    };
-
-
-    const diffFields = (orig, edit, path = "") => {
-        let diffs = [];
-        if (
-            typeof orig !== "object" ||
-            orig === null ||
-            typeof edit !== "object" ||
-            edit === null
-        ) {
-            if (orig !== edit)
-                diffs.push({ path: path || "root", from: orig, to: edit });
-            return diffs;
-        }
-        if (Array.isArray(orig)) {
-            if (!Array.isArray(edit)) return [{ path, from: orig, to: edit }];
-            const max = Math.max(orig.length, edit.length);
-            for (let i = 0; i < max; i++) {
-                const p = `${path}[${i}]`;
-                if (i >= orig.length)
-                    diffs.push({ path: p, from: undefined, to: edit[i] });
-                else if (i >= edit.length)
-                    diffs.push({ path: p, from: orig[i], to: undefined });
-                else diffs.push(...diffFields(orig[i], edit[i], p));
-            }
-            return diffs;
-        }
-        const keys = new Set([...Object.keys(orig), ...Object.keys(edit)]);
-        keys.forEach((key) => {
-            const p = path ? `${path}.${key}` : key;
-            if (!(key in edit))
-                diffs.push({ path: p, from: orig[key], to: undefined });
-            else if (!(key in orig))
-                diffs.push({ path: p, from: undefined, to: edit[key] });
-            else diffs.push(...diffFields(orig[key], edit[key], p));
-        });
-        return diffs;
-    };
-
     const handleSendShare = (process, partnersToShare) => {
         const sharedWithPartners = process.partners.filter((p) =>
             partnersToShare.includes(p.companyId)
@@ -1606,11 +737,38 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
         }
     };
 
-    const uploaders = [
-        ...new Set(allFiles.map((file) => file.companyName).filter(Boolean)),
-    ];
+    // "View" opens the QRF Frontend page (full-screen form) for this document.
+    const openQrf = (p) => {
+        const type = String(p?.process_type || "").toLowerCase();
+        if (type !== "qrf" && type !== "boq") {
+            toast.warn("Verification for this file type is not yet supported.");
+            return;
+        }
+        navigate(`/projects/${projectId}/qrf/${p.process_id}`);
+    };
 
-    const renderAction = (p, readOnly) => {
+    const openHistory = (p) => {
+        setSelectedProcessForHistory(p.original_process);
+        setShowProcessHistory(true);
+    };
+
+    const handleDeleteFile = async () => {
+        if (!fileToDelete) return;
+        setDeletingFile(true);
+        try {
+            await deleteProjectFile(token, projectId, fileToDelete.file_id);
+            setAllFiles((prev) => prev.filter((f) => f.file_id !== fileToDelete.file_id));
+            setSelectedFiles((prev) => prev.filter((id) => id !== fileToDelete.file_id));
+            toast.success("File deleted.");
+            setFileToDelete(null);
+        } catch (err) {
+            toast.error(err.message || "Failed to delete file.");
+        } finally {
+            setDeletingFile(false);
+        }
+    };
+
+    const renderAction = (p) => {
         switch (p.status) {
             case "processing": {
                 const processTimers = JSON.parse(
@@ -1655,70 +813,41 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                 return (
                     <div className="tw-inline-flex tw-items-center tw-gap-1">
                         <button
-                            onClick={() => {
-                                const versionList = p.original_process?.version_list || [];
-                                if (versionList.length > 1) {
-                                    setSelectedProcessForHistory(p.original_process);
-                                    setShowProcessHistory(true);
-                                } else {
-                                    handleView(p, readOnly);
-                                }
-                            }}
-                            className="tw-bg-yellow-50 tw-text-yellow-700 tw-px-2 tw-py-1 tw-rounded tw-text-sm tw-inline-flex tw-items-center tw-gap-1"
+                            onClick={() => openQrf(p)}
+                            className="pf-view-btn pf-view-btn--warn"
                         >
                             <Eye size={14} /> View
                         </button>
+                        {(p.original_process?.version_list || []).length > 1 && (
+                            <button
+                                type="button"
+                                title="Versions"
+                                aria-label="Versions"
+                                onClick={() => openHistory(p)}
+                                className="pf-round-btn"
+                            >
+                                <History size={14} />
+                            </button>
+                        )}
                     </div>
                 );
             case "approved":
                 return (
                     <div className="tw-flex tw-items-center">
                         <button
-                            onClick={async () => {
-                                const versionList = p.original_process?.version_list || [];
-                                if (versionList.length > 1) {
-                                    setSelectedProcessForHistory(p.original_process);
-                                    setShowProcessHistory(true);
-                                    return;
-                                }
-                                // Only 1 version — check if wind calculations exist
-                                setCheckingViewId(p.process_id);
-                                try {
-                                    const res = await fetch(
-                                        `${backendUrl}/boq/calculation/process/${p.original_process?.process_id || p.process_id}`,
-                                        { headers: { Authorization: `Bearer ${token}` } }
-                                    );
-                                    if (res.status === 404) {
-                                        handleView(p, readOnly);
-                                        return;
-                                    }
-                                    if (!res.ok) {
-                                        handleView(p, readOnly);
-                                        return;
-                                    }
-                                    const json = await res.json();
-                                    const windCount = (json.data || []).length;
-                                    if (windCount > 0) {
-                                        setSelectedProcessForHistory(p.original_process);
-                                        setShowProcessHistory(true);
-                                    } else {
-                                        handleView(p, readOnly);
-                                    }
-                                } catch {
-                                    handleView(p, readOnly);
-                                } finally {
-                                    setCheckingViewId(null);
-                                }
-                            }}
-                            disabled={checkingViewId === p.process_id}
-                            className={`tw-bg-blue-50 tw-text-blue-700 tw-px-2 tw-py-1 tw-rounded tw-text-sm tw-inline-flex tw-items-center tw-gap-1 ${checkingViewId === p.process_id ? "tw-opacity-70 tw-cursor-wait" : ""}`}
+                            onClick={() => openQrf(p)}
+                            className="pf-view-btn pf-view-btn--blue"
                         >
-                            {checkingViewId === p.process_id ? (
-                                <Loader2 className="tw-animate-spin" size={14} />
-                            ) : (
-                                <Eye size={14} />
-                            )}
-                            View
+                            <Eye size={14} /> View
+                        </button>
+                        <button
+                            type="button"
+                            title="Versions & calculation runs"
+                            aria-label="Versions and calculation runs"
+                            onClick={() => openHistory(p)}
+                            className="pf-round-btn tw-ml-1"
+                        >
+                            <History size={14} />
                         </button>
                         {!isReadOnly && (p?.process_type?.toLowerCase() === "qrf" || p?.process_type?.toLowerCase() === "boq") && (
                             <div className="tw-relative tw-ml-1">
@@ -1812,7 +941,7 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
     // const isPageLoading = companiesLoading || processesLoading;
 
     return (
-        <div className="tw-relative tw-flex tw-flex-col tw-w-full tw-h-full tw-bg-gray-50">
+        <div className={`tw-relative tw-flex tw-flex-col tw-w-full ${uploader ? "pf-page" : "tw-h-full tw-bg-gray-50"}`}>
             {/* ✅ PAGE LOADING OVERLAY */}
             {/* {isPageLoading && (
                 <div className="tw-absolute tw-inset-0 tw-bg-black tw-bg-opacity-50 tw-flex tw-items-center tw-justify-center tw-z-50">
@@ -1820,47 +949,35 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                 </div>
             )} */}
 
-            <div className="tw-flex tw-flex-col md:tw-flex-row tw-flex-1 tw-overflow-scroll">
-                {/* File Selection Panel */}
-                {isProjectPage && (
-                    <div className="tw-w-full md:tw-w-[40%] lg:tw-w-1/3 tw-p-3 tw-border-r tw-flex tw-flex-col tw-bg-white">
-                        <h3 className="tw-font-medium tw-mb-2 tw-text-gray-700">
-                            Available Files
-                        </h3>
+            {(() => {
+                const split = !!uploader;
 
-                        {/* ✅ COMPANIES LOADING - Inline in left panel */}
+                const filesPanel = (
+                    <>
+                        <div className="pf-card-head">
+                            <h3>Available Files</h3>
+                            <span className="pf-count">{filteredFiles.length}</span>
+                        </div>
+
                         {companiesLoading ? (
-                            <div className="tw-flex tw-items-center tw-justify-center tw-h-full">
-                                <div className="tw-flex tw-flex-col tw-items-center">
-                                    <Loader2 className="tw-animate-spin tw-text-blue-600 tw-mb-2" size={24} />
-                                    <span className="tw-text-sm tw-text-gray-600">Loading files...</span>
-                                </div>
+                            <div className="pf-center">
+                                <Loader2 className="tw-animate-spin tw-text-blue-600 tw-mb-2" size={24} />
+                                <span className="tw-text-sm tw-text-gray-600">Loading files...</span>
                             </div>
                         ) : (
                             <>
-                                <div className="tw-mb-2 tw-flex tw-flex-col sm:tw-flex-row tw-gap-2">
+                                <div className="pf-search">
+                                    <Search size={15} aria-hidden="true" />
                                     <input
                                         type="text"
                                         placeholder="Search by name"
+                                        aria-label="Search files by name"
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        className="tw-w-full tw-p-1.5 tw-border tw-rounded tw-text-sm"
                                     />
-                                    <select
-                                        value={selectedUploader}
-                                        onChange={(e) => setSelectedUploader(e.target.value)}
-                                        className="tw-w-full sm:tw-w-auto tw-p-1.5 tw-border tw-rounded tw-text-sm"
-                                    >
-                                        <option value="">All Uploaders</option>
-                                        {uploaders.map((uploader) => (
-                                            <option key={uploader} value={uploader}>
-                                                {uploader}
-                                            </option>
-                                        ))}
-                                    </select>
                                 </div>
 
-                                <div className="tw-flex-1 tw-overflow-y-auto">
+                                <div className="pf-scroll thin-scroll">
                                     {Object.entries(
                                         filteredFiles.reduce((acc, file) => {
                                             const companyName = file.companyName || "Unknown Company";
@@ -1872,62 +989,93 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                                         }, {})
                                     ).map(([companyName, files]) => (
                                         <div key={companyName} className="tw-mb-3">
-                                            <h4 className="tw-font-semibold tw-text-gray-600 tw-text-sm tw-mb-1">
+                                            <h4 className="pf-group">
                                                 {companyName}
                                             </h4>
                                             {files.map((f, index) => (
                                                 <div
                                                     key={f.file_id || index}
-                                                    className={`tw-flex tw-items-center tw-p-2 tw-rounded tw-mb-1 tw-text-sm ${selectedFiles.includes(f.file_id)
-                                                        ? "tw-bg-blue-50 tw-border-blue-200"
-                                                        : "tw-bg-gray-50 tw-border-gray-200 hover:tw-bg-gray-100"
-                                                        }`}
+                                                    className={`pf-file ${selectedFiles.includes(f.file_id) ? "is-selected" : ""}`}
+                                                    style={{ animationDelay: `${index * 50}ms` }}
                                                 >
                                                     <input
                                                         type="checkbox"
                                                         checked={selectedFiles.includes(f.file_id)}
                                                         onChange={() => toggleSelect(f.file_id)}
-                                                        className="tw-mr-2 tw-cursor-pointer"
+                                                        aria-label={`Select ${f.filename}`}
                                                     />
-                                                    <FileIcon
-                                                        size={16}
-                                                        className="tw-text-gray-400 tw-mr-2"
-                                                    />
-                                                    <div className="tw-truncate">
+                                                    <span className="pf-file-ico"><FileIcon size={16} /></span>
+                                                    <div className="tw-truncate tw-flex-1 tw-min-w-0">
                                                         <div className="tw-truncate">
                                                             <a
                                                                 href={f.file_url}
                                                                 target="_blank"
                                                                 rel="noopener noreferrer"
-                                                                className="tw-truncate tw-text-blue-600 hover:tw-underline tw-cursor-pointer"
+                                                                className="tw-truncate"
                                                                 title={f.filename}
                                                             >
                                                                 {f.filename}
                                                             </a>
                                                         </div>
-                                                        <div className="tw-text-xs tw-text-gray-500">
-                                                            {formatDate(f?.created_at)} {" • "} {f.file_size} MB
-                                                        </div>
+                                                        <small>{formatDate(f?.created_at)} {" • "} {f.file_size} MB</small>
                                                     </div>
+                                                    {!isReadOnly && (
+                                                        <button
+                                                            type="button"
+                                                            title="Delete file"
+                                                            aria-label={`Delete ${f.filename}`}
+                                                            onClick={() => setFileToDelete(f)}
+                                                            className="pf-del"
+                                                        >
+                                                            <Trash2 size={15} />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             ))}
                                         </div>
                                     ))}
+                                    {filteredFiles.length === 0 && (
+                                        <div className="pf-empty">{searchQuery ? "No files match your search" : "No files uploaded yet"}</div>
+                                    )}
                                 </div>
                             </>
                         )}
-                    </div>
-                )}
+                    </>
+                );
 
-                {/* Processes Table */}
-                <div className="tw-w-full tw-p-3 tw-flex tw-flex-col tw-bg-white">
-                    <div className="tw-flex tw-justify-between tw-items-center tw-mb-3">
-                        <h3 className="tw-font-medium tw-text-gray-700">Processes ({processes.length})</h3>
-                        <div className="tw-flex tw-gap-3 tw-items-center tw-pr-5">
+                const footer = (
+                    <div className={split ? "pf-foot" : "tw-border-t tw-p-2 tw-flex tw-justify-between tw-items-center tw-bg-white"}>
+                        <div className={`pf-selected ${selectedFiles.length ? "has" : ""}`}>
+                            <b key={selectedFiles.length}>{selectedFiles.length}</b> selected
+                        </div>
+                        <button
+                            onClick={handleCreateProcess}
+                            disabled={!selectedFiles.length || processFilesLoading || !!screening}
+                            className="pf-process-btn"
+                        >
+                            {processFilesLoading ? (
+                                <>
+                                    <Loader2 className="tw-animate-spin" size={15} />
+                                    Processing...
+                                </>
+                            ) : (
+                                <>
+                                    <Play size={15} /> Process
+                                </>
+                            )}
+                        </button>
+                    </div>
+                );
+
+                const processesPanel = (
+                    <>
+                        <div className="pf-card-head">
+                            <h3>Processes ({processes.length})</h3>
                             <button
                                 onClick={handleRemoveFailedProcess}
                                 disabled={removingFailedLoading}
                                 title="Remove Failed Process"
+                                aria-label="Remove failed processes"
                                 className="tw-text-red-500 hover:tw-text-red-600 disabled:tw-text-gray-400 disabled:tw-cursor-not-allowed tw-transition-colors"
                             >
                                 {removingFailedLoading ? (
@@ -1936,32 +1084,20 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                                     <Trash2 className="tw-w-4 tw-h-4" />
                                 )}
                             </button>
-
-
-                            {/* <span className="tw-text-xs tw-text-gray-500">
-                                {processes.length} total
-                            </span> */}
                         </div>
-                    </div>
 
-                    {/* ✅ PROCESSES LOADING */}
-                    {processesLoading ? (
-                        <div className="tw-flex tw-items-center tw-justify-center tw-flex-1">
-                            <div className="tw-flex tw-flex-col tw-items-center">
+                        {processesLoading ? (
+                            <div className="pf-center">
                                 <Loader2 className="tw-animate-spin tw-text-blue-600 tw-mb-2" size={24} />
                                 <span className="tw-text-sm tw-text-gray-600">Loading processes...</span>
                             </div>
-                        </div>
-                    ) : (
-                        <div className="tw-flex-1 tw-overflow-y-auto">
-                            {processes.length === 0 ? (
-                                <div className="tw-text-center tw-text-gray-500 tw-pt-6 tw-text-sm">
-                                    No processes yet
-                                </div>
-                            ) : (
-                                <div className="tw-h-full tw-overflow-x-auto">
+                        ) : (
+                            <div className="pf-scroll pf-scroll--table thin-scroll">
+                                {processes.length === 0 ? (
+                                    <div className="pf-empty">No processes yet</div>
+                                ) : (
                                     <table className="tw-w-full tw-border-collapse tw-text-sm">
-                                        <thead className="tw-bg-gray-50">
+                                        <thead className="pf-thead">
                                             <tr>
                                                 <th className="tw-p-1.5 tw-text-left tw-text-xs tw-font-medium tw-text-gray-500">
                                                     ID
@@ -1990,7 +1126,7 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                                             {processes.map((p) => (
                                                 <tr key={p.process_id} className={`hover:tw-bg-gray-50 ${highlightedProcessId === p.process_id ? 'tw-bg-yellow-200' : ''}`}>
                                                     <td className="tw-p-1.5 tw-text-xs tw-text-gray-700">
-                                                        {p.process_id?.slice(0, 8)}...
+                                                        <span className="pf-id">{p.process_id?.slice(0, 8)}…</span>
                                                     </td>
                                                     <td className="tw-p-1.5 tw-text-xs">
                                                         {formatDate(p?.created_at)}
@@ -2004,83 +1140,72 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                                                     </td>
                                                     <td className="tw-p-1.5 tw-text-xs">{p.version}</td>
                                                     <td className="tw-p-1.5 tw-text-xs tw-capitalize">
-                                                        {p.status.replaceAll("_", " ")}
+                                                        <span className={`pf-pill pf-pill--${p.status}`}><i />{p.status.replaceAll("_", " ")}</span>
                                                         {onOpenSummary && p.status !== "failed" && (
                                                             <button
                                                                 type="button"
                                                                 onClick={() => onOpenSummary(p)}
-                                                                className="tw-ml-2 tw-text-blue-600 hover:tw-underline tw-normal-case"
+                                                                className="pf-link"
                                                             >
                                                                 Summary
                                                             </button>
                                                         )}
                                                     </td>
-                                                    <td className="tw-p-1.5">{renderAction(p, false)}</td>
+                                                    <td className="tw-p-1.5">{renderAction(p)}</td>
                                                 </tr>
                                             ))}
                                         </tbody>
                                     </table>
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            {/* Footer */}
-            {isProjectPage && (
-                <div className="tw-border-t tw-p-2 tw-flex tw-justify-between tw-items-center tw-bg-white">
-                    <div className="tw-text-sm tw-text-gray-600">
-                        {selectedFiles.length} selected
-                    </div>
-                    <button
-                        onClick={handleCreateProcess}
-                        disabled={!selectedFiles.length || processFilesLoading}
-                        className="tw-flex tw-items-center tw-gap-1 tw-bg-blue-600 tw-text-white tw-px-3 tw-py-1.5 tw-rounded tw-text-sm disabled:tw-bg-gray-400"
-                    >
-                        {/* ✅ PROCESS FILES LOADING - Button loading state */}
-                        {processFilesLoading ? (
-                            <>
-                                <Loader2 className="tw-animate-spin" size={14} />
-                                Processing...
-                            </>
-                        ) : (
-                            <>
-                                <Play size={14} /> Process
-                            </>
+                                )}
+                            </div>
                         )}
-                    </button>
-                </div>
-            )}
+                    </>
+                );
 
-            {/* Edit Process Modal */}
-            <EditProcessModal
-                isOpen={stage === "editing"}
-                onClose={() => setStage(null)}
-                selectedProcess={selectedProcess}
-                editedData={editedData}
-                onFormSubmit={handleFormSubmit}
-                onDownload={generateExcel}
-                setDrafts={setDrafts}
-                loadProcesses={loadProcesses}
-            />
+                if (split) {
+                    return (
+                        <div className="pf-root">
+                            <div className="pf-top">
+                                <div className={`pf-card pf-stage ${screening ? "is-screening" : ""}`}>
+                                    <div className="pf-slot">{uploader}</div>
+                                    <AnimatePresence>
+                                        {screening && (
+                                            <ExtractionScreen
+                                                key="screening"
+                                                files={screening.files}
+                                                ready={screening.apiDone && !processes.some((p) => p.status === "processing")}
+                                                onClose={() => setScreening(null)}
+                                                onReview={() => {
+                                                    const latest = processes.find((p) => p.status === "pending_verification") || processes[0];
+                                                    setScreening(null);
+                                                    if (latest) openQrf(latest);
+                                                }}
+                                            />
+                                        )}
+                                    </AnimatePresence>
+                                </div>
+                                <div className="pf-card">
+                                    {filesPanel}
+                                    {footer}
+                                </div>
+                            </div>
+                            <div className="pf-card pf-processes">{processesPanel}</div>
+                        </div>
+                    );
+                }
 
-            {/* Human Verification Modal */}
-            {stage === "reviewing" && (
-                <HumanVerification
-                    changes={changes}
-                    notes={notes}
-                    onNoteChange={(path, value) =>
-                        setNotes((prev) => ({ ...prev, [path]: value }))
-                    }
-                    onConfirm={handleVerifyConfirm}
-                    onCancel={() => setStage(null)}
-                    creating={processFilesLoading}
-                    onBack={() => setStage("editing")}
-                    editedData={editedData}
-                    approveAfterSave={approveAfterSave}
-                />
-            )}
+                return (
+                    <>
+                        <div className="tw-flex tw-flex-col md:tw-flex-row tw-flex-1 tw-min-h-0 tw-overflow-auto">
+                            {isProjectPage && (
+                                <div className="pf-card pf-legacy-files tw-w-full md:tw-w-[40%] lg:tw-w-1/3">{filesPanel}</div>
+                            )}
+                            <div className="pf-card tw-w-full">{processesPanel}</div>
+                        </div>
+                        {isProjectPage && footer}
+                    </>
+                );
+            })()}
 
             {/* Process Confirmation Popup */}
             {showProcessConfirmationPopup && (
@@ -2168,7 +1293,6 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                         onClose={() => setShowProcessHistory(false)}
                         processHistory={selectedProcessForHistory}
                         onDownload={generateExcel}
-                        handleFormSubmit={handleFormSubmit}
                         token={token}
                         projectId={projectId}
                         onProcessBOQ={handleCalculateDES}
@@ -2186,7 +1310,7 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                         onDeleteSuccess={loadProcesses}
                         onViewVersion={(version) => {
                             setShowProcessHistory(false);
-                            handleView(version, isReadOnly);
+                            navigate(`/projects/${projectId}/qrf/${version.process_id || selectedProcessForHistory?.process_id}?version=${version.version}`);
                         }}
                         isReadOnly={isReadOnly}
                     />
@@ -2249,6 +1373,18 @@ export default function ProcessFiles({ projectId, refreshKey = 0, incomingFileId
                     </div>
                 </div>
             )}
+
+            <ConfirmDialog
+                open={!!fileToDelete}
+                title="Delete file"
+                confirmLabel="Delete file"
+                tone="bad"
+                loading={deletingFile}
+                onConfirm={handleDeleteFile}
+                onCancel={() => setFileToDelete(null)}
+            >
+                <b>{fileToDelete?.filename}</b> will be removed from this project. Documents already extracted from it are not affected.
+            </ConfirmDialog>
 
         </div>
     );

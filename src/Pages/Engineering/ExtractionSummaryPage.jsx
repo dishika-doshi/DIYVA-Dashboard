@@ -178,7 +178,7 @@ export default function ExtractionSummaryPage() {
                 <button
                   className="dx-btn dx-btn-primary"
                   disabled={!ready}
-                  onClick={() => navigate(`/projects/${projectId}/extraction?review=${processId}`)}
+                  onClick={() => navigate(`/projects/${projectId}/qrf/${processId}`)}
                 >
                   Proceed to QRF verification <ArrowRight size={14} />
                 </button>

@@ -14,28 +14,28 @@ const TONES = {
     bad: { bg: "var(--bad-soft)", fg: "var(--bad)" },
 };
 
-export function StatCard({ icon: Icon, label, value, tone = "brand", index = 0 }) {
+export function StatCard({ icon: Icon, label, value, tone = "brand", index = 0, compact = false }) {
     const t = TONES[tone] || TONES.brand;
     return (
         <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.06 * index, duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="dx-card tw-flex tw-items-center tw-gap-3.5 tw-p-4"
+            className={`dx-card tw-flex tw-items-center ${compact ? "tw-gap-3 tw-px-3.5 tw-py-2.5" : "tw-gap-3.5 tw-p-4"}`}
         >
-            <span className="tw-flex tw-h-11 tw-w-11 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-xl" style={{ background: t.bg, color: t.fg }}>
-                <Icon size={20} />
+            <span className={`tw-flex tw-shrink-0 tw-items-center tw-justify-center ${compact ? "tw-h-9 tw-w-9 tw-rounded-[10px]" : "tw-h-11 tw-w-11 tw-rounded-xl"}`} style={{ background: t.bg, color: t.fg }}>
+                <Icon size={compact ? 18 : 20} />
             </span>
             <div className="tw-min-w-0">
                 <p className="dx-text-3 tw-truncate tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wide">{label}</p>
-                <p className="dx-title tw-text-2xl tw-font-bold tw-leading-tight">{value}</p>
+                <p className={`dx-title tw-font-bold tw-leading-tight ${compact ? "tw-text-xl" : "tw-text-2xl"}`}>{value}</p>
             </div>
         </motion.div>
     );
 }
 
-export function StatGrid({ children }) {
-    return <div className="tw-mb-5 tw-grid tw-grid-cols-2 tw-gap-3 lg:tw-grid-cols-4">{children}</div>;
+export function StatGrid({ children, compact = false }) {
+    return <div className={`${compact ? "" : "tw-mb-5 "}tw-grid tw-grid-cols-2 tw-gap-3 lg:tw-grid-cols-4`}>{children}</div>;
 }
 
 /* ------------------------------------------------------------------ */
@@ -82,9 +82,9 @@ export function ProgressBar({ value = 0, status, width = 120, showLabel = true }
 /*  Toolbar + table shell                                              */
 /* ------------------------------------------------------------------ */
 
-export function Toolbar({ children }) {
+export function Toolbar({ children, compact = false }) {
     return (
-        <div className="dx-card tw-mb-4 tw-flex tw-flex-wrap tw-items-center tw-gap-3 tw-p-3">{children}</div>
+        <div className={`dx-card tw-flex tw-flex-wrap tw-items-center tw-gap-3 ${compact ? "tw-p-2" : "tw-mb-4 tw-p-3"}`}>{children}</div>
     );
 }
 
@@ -413,7 +413,7 @@ export function SortMenu({ options, value, onChange, align = "right" }) {
                                             aria-hidden="true"
                                             style={{
                                                 display: "flex", alignItems: "center", justifyContent: "center", width: 32, height: 32, borderRadius: 10, flexShrink: 0,
-                                                background: sel ? "linear-gradient(135deg,#0a6cff,#7c5cff)" : "var(--surface-3)",
+                                                background: sel ? "var(--brand-grad)" : "var(--surface-3)",
                                                 color: sel ? "#fff" : "var(--text-2)",
                                             }}
                                         >
@@ -595,7 +595,7 @@ export function Initials({ first, last, src, size = 36 }) {
     return (
         <span
             className="tw-flex tw-shrink-0 tw-items-center tw-justify-center tw-rounded-full tw-font-bold tw-text-white"
-            style={{ width: size, height: size, fontSize: size * 0.36, background: "linear-gradient(135deg,#0a6cff,#7c5cff)" }}
+            style={{ width: size, height: size, fontSize: size * 0.36, background: "var(--brand-grad)" }}
         >
             {text}
         </span>

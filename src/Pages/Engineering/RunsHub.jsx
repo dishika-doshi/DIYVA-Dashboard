@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRecoilValue } from "recoil";
 import { toast } from "react-toastify";
-import { Wind, Grid3x3, Loader2, Play, ExternalLink, RefreshCw, AlertTriangle } from "lucide-react";
+import { Wind, Grid3x3, Loader2, Play, ExternalLink, AlertTriangle, SlidersHorizontal, Trash2, Eye } from "lucide-react";
 import EngineeringShell from "./EngineeringShell";
 import { useProcesses } from "./useProcesses";
+import { useShellRefresh, useShellAction } from "./ShellRefresh";
+import WindInputModal from "../../Components/projects/WindInputModal";
+import { listDirectRuns, listWindApiRuns, removeDirectRun, prefillFromQrf } from "../../Services/windApi";
 import { LoadState, StatusChip, fmtDate } from "./Bits";
 import { userIdState } from "../../State/User";
 import {
@@ -16,7 +19,7 @@ const KINDS = {
   wind: {
     title: "Wind Screen",
     icon: Wind,
-    description: "Wind-load calculations built from approved QRF data.",
+    description: "Wind-load calculations and run history for the selected project.",
     open: (projectId, id) => `/projects/${projectId}/wind-load/${id}`,
     startLabel: "Run wind calculation",
   },
@@ -31,40 +34,142 @@ const KINDS = {
 
 const isCalcDoc = (p) => ["qrf", "boq"].includes(String(p?.process_type || "").toLowerCase());
 
+
+const RUN_TONE = { completed: "dx-chip-ok", failed: "dx-chip-bad", running: "dx-chip-warn" };
+const windRunsCacheKey = (projectId) => `diyva.engineering.windRuns.${projectId}`;
+const cachedRunsForProject = (projectId) => {
+  let cached = [];
+  try {
+    const value = JSON.parse(sessionStorage.getItem(windRunsCacheKey(projectId)) || "[]");
+    if (Array.isArray(value)) cached = value.map((r) => ({ ...r, localOnly: false }));
+  } catch { /* no cached server runs */ }
+  const byId = new Map(cached.map((r) => [r.run_id, r]));
+  listDirectRuns()
+    .filter((r) => !r.inputs?.project_id || String(r.inputs.project_id) === String(projectId))
+    .forEach((r) => { if (!byId.has(r.run_id)) byId.set(r.run_id, { ...r, localOnly: true }); });
+  return [...byId.values()].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+};
+
+// Wind Screen extras: "Wind inputs" header button + modal (DIY Wind API) and the list of direct runs.
+function DirectWind({ projectId, rows, runs, setRuns, reloadRuns, loading, error }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [resume, setResume] = useState(null);
+  const prefill = useMemo(() => prefillFromQrf(rows.find((r) => r.approvedVersion)?.approvedVersion?.process_json), [rows]);
+
+  const openNew = () => { setResume(null); setOpen(true); };
+  useShellAction({ label: "Wind inputs", icon: SlidersHorizontal, onClick: openNew });
+
+  return (
+    <>
+      <LoadState loading={false} error={error} onRetry={reloadRuns} empty={runs.length === 0} emptyText={loading ? "Loading wind calculations…" : "No wind calculations for this project yet. Start a wind calculation to see it here."}>
+      <section className="wr-section" aria-label="Wind calculations">
+        <div className="wr-head">
+          <h2><SlidersHorizontal size={15} /> Wind calculation runs</h2>
+        </div>
+        {runs.map((r) => (
+          <div key={r.run_id} className="wr-row">
+            <span className="wr-ico"><Wind size={16} /></span>
+            <div className="wr-main">
+              <b title={r.location}>{r.location || "Direct wind calculation"}</b>
+              <small>{fmtDate(r.created_at)} · {r.run_id}</small>
+            </div>
+            <span className={`dx-chip ${RUN_TONE[r.status] || ""}`}>{r.status || "unknown"}</span>
+            <button
+              type="button" className="dx-btn dx-btn-ghost dx-btn-sm"
+              onClick={() => (r.status === "completed" ? navigate(`/wind-screen/results/${r.run_id}`) : (setResume(r), setOpen(true)))}
+            >
+              <Eye size={14} /> {r.status === "completed" ? "View results" : "Open"}
+            </button>
+            {r.localOnly && <button type="button" className="wr-del" title="Remove local history entry" aria-label="Remove from this list" onClick={() => { removeDirectRun(r.run_id); setRuns((prev) => prev.filter((run) => run.run_id !== r.run_id)); }}><Trash2 size={15} /></button>}
+          </div>
+        ))}
+      </section>
+      </LoadState>
+      <WindInputModal
+        open={open} projectId={projectId} prefill={prefill} resumeRun={resume}
+        onClose={() => { setOpen(false); reloadRuns(); }}
+        onRunsChanged={(local) => setRuns((remote) => {
+          const byId = new Map(remote.map((r) => [r.run_id, r]));
+          local.filter((r) => !r.inputs?.project_id || String(r.inputs.project_id) === String(projectId))
+            .forEach((r) => byId.set(r.run_id, { ...byId.get(r.run_id), ...r, localOnly: !byId.has(r.run_id) }));
+          return [...byId.values()].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+        })}
+        onResult={(id) => { setOpen(false); reloadRuns(); navigate(`/wind-screen/results/${id}`); }}
+      />
+    </>
+  );
+}
+
 function RunsList({ kind, projectId }) {
   const cfg = KINDS[kind];
   const navigate = useNavigate();
   const userId = useRecoilValue(userIdState);
   const { processes, loading, error, reload } = useProcesses(projectId);
   const [wind, setWind] = useState({}); // processId -> wind runs (newest first)
+  const [directRuns, setDirectRuns] = useState(() => cachedRunsForProject(projectId));
   const [purlinRuns, setPurlinRuns] = useState([]);
   const [runsLoading, setRunsLoading] = useState(false);
   const [runsError, setRunsError] = useState("");
   const [busy, setBusy] = useState(null);
-
   const rows = processes.filter(isCalcDoc);
 
   const loadRuns = useCallback(async () => {
-    if (rows.length === 0) return;
     setRunsLoading(true);
     setRunsError("");
     try {
-      const windResults = await Promise.all(
-        rows.map(async (p) => [p.process_id, await listWindRuns(p.process_id)])
-      );
-      setWind(Object.fromEntries(windResults));
-      if (kind === "purlin") setPurlinRuns(await listPurlinRuns(projectId));
+      const apiRuns = await listWindApiRuns({ projectId });
+      const byId = new Map(apiRuns.map((r) => [r.run_id, { ...r, localOnly: false }]));
+      listDirectRuns().filter((r) => !r.inputs?.project_id || String(r.inputs.project_id) === String(projectId)).forEach((r) => {
+        if (!byId.has(r.run_id)) byId.set(r.run_id, { ...r, localOnly: true });
+        else {
+          const remote = byId.get(r.run_id);
+          byId.set(r.run_id, {
+            ...r,
+            ...remote,
+            status: remote.status === "unknown" ? r.status : remote.status,
+            inputs: Object.keys(remote.inputs || {}).length ? remote.inputs : r.inputs,
+            location: remote.location || r.location,
+            localOnly: false,
+          });
+        }
+      });
+      const sortedRuns = [...byId.values()].sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
+      setDirectRuns(sortedRuns);
+      try { sessionStorage.setItem(windRunsCacheKey(projectId), JSON.stringify(sortedRuns.filter((r) => !r.localOnly))); } catch { /* session storage unavailable */ }
     } catch (e) {
       setRunsError(e.message || "Could not load calculation runs.");
     } finally {
       setRunsLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, projectId, processes]);
+  }, [projectId]);
 
   useEffect(() => {
     loadRuns();
   }, [loadRuns]);
+
+  useShellRefresh(async () => {
+    if (kind === "wind") {
+      reload(); // QRF prefill data can refresh in the background.
+      await loadRuns();
+    } else {
+      await reload();
+      await loadRuns();
+    }
+  }, runsLoading || (kind !== "wind" && loading));
+
+  if (kind === "wind") {
+    return <DirectWind
+      projectId={projectId}
+      rows={rows}
+      runs={directRuns}
+      setRuns={setDirectRuns}
+      reloadRuns={loadRuns}
+      loading={runsLoading}
+      error={directRuns.length ? "" : runsError}
+    />;
+  }
 
   const prerequisite = (p) =>
     kind === "wind" ? windPrerequisite(p) : purlinPrerequisite(p, wind[p.process_id] || []);
@@ -104,11 +209,6 @@ function RunsList({ kind, projectId }) {
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}>
-        <button className="dx-btn dx-btn-ghost dx-btn-sm" onClick={reload} disabled={loading || runsLoading}>
-          <RefreshCw size={14} className={loading || runsLoading ? "tw-animate-spin" : ""} /> Refresh
-        </button>
-      </div>
       <LoadState
         loading={loading}
         error={error || runsError}
@@ -116,60 +216,58 @@ function RunsList({ kind, projectId }) {
         empty={rows.length === 0}
         emptyText="No QRF documents yet. Upload and extract a document, then approve it to enable calculations."
       >
-        <div style={{ display: "grid", gap: 12 }}>
+        <div className="eng-section-head">
+          <h2>QRF documents</h2>
+          <span className="pf-count">{rows.length}</span>
+        </div>
+        <div className="eng-list">
           {rows.map((p) => {
             const readiness = calcReadiness(p);
             const pre = prerequisite(p);
             const runs = runsFor(p);
             const blocked = !pre.ok;
+            const tone = blocked ? "warn" : p.status === "approved" ? "ok" : p.status === "failed" ? "bad" : "warn";
             return (
-              <div key={p.process_id} className="dx-card" style={{ padding: 16 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-                  <div style={{ flex: 1, minWidth: 200 }}>
-                    <div style={{ fontWeight: 700, color: "var(--text)" }}>
-                      {String(p.process_type).toUpperCase()} · latest revision v{p.version ?? 1}
+              <div key={p.process_id} className="eng-row" data-tone={tone}>
+                <div className="eng-row-main">
+                  <div style={{ minWidth: 0 }}>
+                    <div className="eng-row-title">
+                      {String(p.process_type).toUpperCase()} · latest v{p.version ?? 1}
+                      <span className="eng-row-id">{p.process_id?.slice(0, 8)}…</span>
                       {readiness.state === "awaiting_approval" && (
-                        <span style={{ fontWeight: 400, color: "var(--text-3)", marginLeft: 8, fontSize: 12 }}>
+                        <span style={{ fontWeight: 400, color: "var(--text-3)", fontSize: 12 }}>
                           (approved: v{readiness.revision})
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: 12, color: "var(--text-3)" }}>
-                      {p.process_id?.slice(0, 8)}… · {fmtDate(p.created_at)}
-                    </div>
+                    <div className="eng-row-meta">{fmtDate(p.created_at)}</div>
+                    {blocked && !runsLoading && (
+                      <div className="eng-row-note is-warn">
+                        <AlertTriangle size={14} />
+                        <span>{pre.reason}</span>
+                      </div>
+                    )}
                   </div>
                   <StatusChip status={p.status} />
-                  <button
-                    className="dx-btn dx-btn-primary dx-btn-sm"
-                    disabled={busy === p.process_id || blocked || runsLoading}
-                    title={blocked ? pre.reason : undefined}
-                    onClick={() => start(p)}
-                  >
-                    {busy === p.process_id ? <Loader2 size={14} className="tw-animate-spin" /> : <Play size={14} />}
-                    {runs.length ? "Run again" : cfg.startLabel}
-                  </button>
+                  <div className="eng-row-actions">
+                    <button
+                      className="dx-btn dx-btn-primary dx-btn-sm"
+                      disabled={busy === p.process_id || blocked || runsLoading}
+                      title={blocked ? pre.reason : undefined}
+                      onClick={() => start(p)}
+                    >
+                      {busy === p.process_id ? <Loader2 size={14} className="tw-animate-spin" /> : <Play size={14} />}
+                      {runs.length ? "Run again" : cfg.startLabel}
+                    </button>
+                  </div>
                 </div>
 
-                {blocked && !runsLoading && (
-                  <div style={{ display: "flex", gap: 8, fontSize: 12.5, color: "var(--warn)", marginTop: 10 }}>
-                    <AlertTriangle size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-                    <span>{pre.reason}</span>
-                  </div>
-                )}
-
                 {runs.length > 0 && (
-                  <div style={{ display: "grid", gap: 6, marginTop: 12 }}>
+                  <div className="eng-subruns">
                     {runs.map((r) => (
-                      <button
-                        key={r.id}
-                        onClick={() => navigate(cfg.open(projectId, r.id))}
-                        className="dx-btn dx-btn-ghost"
-                        style={{ justifyContent: "space-between", width: "100%", gap: 10, flexWrap: "wrap" }}
-                      >
-                        <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                          <ExternalLink size={14} /> {fmtDate(r.at)}
-                        </span>
-                        <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                      <button key={r.id} className="eng-subrun" onClick={() => navigate(cfg.open(projectId, r.id))}>
+                        <span><ExternalLink size={14} /> {fmtDate(r.at)}</span>
+                        <span>
                           {r.built && (
                             <span className="dx-chip" title="Inferred from the approval time of each revision">
                               built on v{r.built.version}
@@ -187,6 +285,7 @@ function RunsList({ kind, projectId }) {
           })}
         </div>
       </LoadState>
+      {kind === "wind" && <DirectWind projectId={projectId} rows={rows} runs={directRuns} setRuns={setDirectRuns} reloadRuns={loadRuns} />}
     </>
   );
 }
@@ -195,7 +294,7 @@ export default function RunsHub({ kind }) {
   const cfg = KINDS[kind];
   return (
     <EngineeringShell title={cfg.title} icon={cfg.icon} description={cfg.description}>
-      {(projectId) => <RunsList kind={kind} projectId={projectId} />}
+      {(projectId) => <RunsList key={projectId} kind={kind} projectId={projectId} />}
     </EngineeringShell>
   );
 }

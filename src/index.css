@@ -105,54 +105,82 @@
    DIY-VA Engineering — Premium Design System (merged from ZIP 2)
 ===================================================================== */
 :root {
-  --bg: #f3f5fb;
+  --bg: #f2f1ec;
   --surface: #ffffff;
-  --surface-2: #f6f8fc;
-  --surface-3: #edf1f8;
-  --line: #e3e8f1;
-  --line-strong: #d2dae8;
-  --text: #0f172a;
-  --text-2: #475569;
-  --text-3: #7b879b;
-  --brand: #0a6cff;
-  --brand-soft: rgba(10,108,255,0.08);
-  --brand-ring: rgba(10,108,255,0.16);
-  --ok: #16a34a;
-  --ok-soft: rgba(22,163,74,0.1);
-  --warn: #d97706;
-  --warn-soft: rgba(217,119,6,0.12);
-  --bad: #dc2626;
-  --bad-soft: rgba(220,38,38,0.09);
-  --shadow-card: 0 1px 2px rgba(16,24,40,0.04), 0 14px 32px -18px rgba(16,24,40,0.14);
-  --shadow-pop: 0 24px 60px -20px rgba(16,24,40,0.3);
+  --surface-2: #f8f7f3;
+  --surface-3: #eeece5;
+  --line: #e5e2d9;
+  --line-strong: #d3cfc3;
+  --text: #11231f;
+  --text-2: #4a5a55;
+  --text-3: #76827d;
+  --brand: #0b4a4c;
+  --brand-rgb: 11, 74, 76;
+  --brand-soft: rgba(11, 74, 76, 0.08);
+  --brand-ring: rgba(11, 74, 76, 0.18);
+  --brand-grad: linear-gradient(135deg, #0b3b3c 0%, #14625f 100%);
+  --accent: #b08a45;
+  --accent-soft: rgba(176, 138, 69, 0.14);
+  --ok: #1f8a4c;
+  --ok-soft: rgba(31, 138, 76, 0.1);
+  --warn: #b7791f;
+  --warn-soft: rgba(183, 121, 31, 0.13);
+  --bad: #c0392b;
+  --bad-soft: rgba(192, 57, 43, 0.09);
+  --shadow-card: 0 1px 2px rgba(17, 35, 31, 0.04), 0 14px 32px -20px rgba(17, 35, 31, 0.16);
+  --shadow-pop: 0 24px 60px -20px rgba(17, 35, 31, 0.32);
+  --side-bg: #0b3b3c;
+  --side-bg-2: #08302f;
+  --side-text: rgba(244, 241, 234, 0.7);
+  --side-text-strong: #f6f3ec;
+  --side-hover: rgba(244, 241, 234, 0.07);
+  --side-active: rgba(244, 241, 234, 0.11);
+  --side-line: rgba(244, 241, 234, 0.1);
+  --side-accent: #d4b06c;
+  --nav-bg: rgba(250, 249, 245, 0.82);
   --sidebar-w: 240px;
   --sidebar-w-collapsed: 64px;
   --header-h: 60px;
 }
 .dark {
-  --bg: #0a1120;
-  --surface: #111a2d;
-  --surface-2: #0d1525;
-  --surface-3: #17223a;
-  --line: rgba(255,255,255,0.08);
-  --line-strong: rgba(255,255,255,0.14);
-  --text: #eaf0fa;
-  --text-2: #b3bfd4;
-  --text-3: #7f8da8;
-  --brand: #4aa3ff;
-  --brand-soft: rgba(74,163,255,0.14);
-  --brand-ring: rgba(74,163,255,0.25);
+  --bg: #08110f;
+  --surface: #0f1b18;
+  --surface-2: #0b1613;
+  --surface-3: #162622;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --text: #e8f0ec;
+  --text-2: #b0c0b9;
+  --text-3: #7d8f88;
+  --brand: #5fc2b3;
+  --brand-rgb: 95, 194, 179;
+  --brand-soft: rgba(95, 194, 179, 0.13);
+  --brand-ring: rgba(95, 194, 179, 0.25);
+  --brand-grad: linear-gradient(135deg, #1b7d73 0%, #2fa497 100%);
+  --accent: #d4b06c;
+  --accent-soft: rgba(212, 176, 108, 0.14);
   --ok: #4ade80;
-  --ok-soft: rgba(74,222,128,0.12);
+  --ok-soft: rgba(74, 222, 128, 0.12);
   --warn: #fbbf24;
-  --warn-soft: rgba(251,191,36,0.13);
+  --warn-soft: rgba(251, 191, 36, 0.13);
   --bad: #f87171;
-  --bad-soft: rgba(248,113,113,0.12);
-  --shadow-card: 0 1px 0 rgba(255,255,255,0.03) inset, 0 18px 40px -22px rgba(0,0,0,0.7);
+  --bad-soft: rgba(248, 113, 113, 0.12);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.7);
+  --shadow-pop: 0 28px 70px -20px rgba(0, 0, 0, 0.8);
+  --side-bg: #0a1815;
+  --side-bg-2: #07110f;
+  --side-text: rgba(232, 240, 236, 0.66);
+  --side-text-strong: #f2f7f4;
+  --side-hover: rgba(255, 255, 255, 0.05);
+  --side-active: rgba(95, 194, 179, 0.14);
+  --side-line: rgba(255, 255, 255, 0.07);
+  --side-accent: #d4b06c;
+  --nav-bg: rgba(12, 22, 19, 0.82);
+
 }
 
 /* Base overrides */
-body { background: var(--bg) !important; color: var(--text); font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+body { background: var(--bg) !important; color: var(--text); font-family: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
 
 /* Page animation */
 @keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
@@ -181,10 +209,10 @@ body { background: var(--bg) !important; color: var(--text); font-family: system
 .dx-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .dx-btn-primary {
   color: #fff;
-  background: linear-gradient(135deg,#0a6cff 0%,#2ea0ff 100%);
-  box-shadow: 0 10px 22px -12px rgba(10,108,255,0.7), inset 0 1px 0 rgba(255,255,255,0.22);
+  background: var(--brand-grad);
+  box-shadow: 0 10px 22px -12px rgba(var(--brand-rgb), 0.7), inset 0 1px 0 rgba(255,255,255,0.22);
 }
-.dx-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 28px -12px rgba(10,108,255,0.85); }
+.dx-btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 14px 28px -12px rgba(var(--brand-rgb), 0.85); }
 .dx-btn-ghost { color: var(--text-2); background: var(--surface); border-color: var(--line-strong); }
 .dx-btn-ghost:hover:not(:disabled) { background: var(--surface-3); color: var(--text); }
 .dx-btn-ok { color:#fff; background: linear-gradient(135deg,#15924a 0%,#22b85f 100%); box-shadow: 0 10px 22px -12px rgba(22,163,74,0.65); }
@@ -266,13 +294,13 @@ input.tw-border-gray-300:focus, textarea.tw-border-gray-300:focus {
 .tw-bg-blue-600 { background: var(--brand) !important; }
 .tw-bg-blue-500 { background: var(--brand) !important; }
 button.tw-bg-blue-600, button.tw-bg-blue-500 {
-  background: linear-gradient(135deg,#0a6cff 0%,#2ea0ff 100%) !important;
-  box-shadow: 0 10px 22px -12px rgba(10,108,255,0.65) !important;
+  background: var(--brand-grad) !important;
+  box-shadow: 0 10px 22px -12px rgba(var(--brand-rgb), 0.65) !important;
   border-radius: 10px !important;
 }
 button.tw-bg-blue-600:hover, button.tw-bg-blue-500:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 28px -12px rgba(10,108,255,0.85) !important;
+  box-shadow: 0 14px 28px -12px rgba(var(--brand-rgb), 0.85) !important;
 }
 
 /* Progress bar upgrade */

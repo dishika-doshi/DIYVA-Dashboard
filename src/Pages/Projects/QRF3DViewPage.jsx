@@ -4,13 +4,12 @@ import { listProcesses } from "../../Services/workflowApi";
 import { ChevronLeft, Box } from "lucide-react";
 import QRF3DViewer from "../../Components/projects/QRF3DViewer";
 import { buildGeometry, generatePurlinMembers, generateGirtMembers, getPurlinSpacing } from "../../Utils/qrfGeometryBuilder";
-import { backendUrl } from "../../Utils/constant";
+import { getPurlinDesign, listPurlinDesigns } from "../../Services/windApi";
 import { computePurlinGirtSummary } from "../../Utils/purlinGirtHelper";
 
 export default function QRF3DViewPage() {
     const navigate = useNavigate();
     const location = useLocation();
-    const token = localStorage.getItem("token");
 
     const { projectId: routeProjectId } = useParams();
     const [searchParams] = useSearchParams();
@@ -53,54 +52,26 @@ export default function QRF3DViewPage() {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        if (!effectiveProcessData?.project_id || !effectiveProcessData?.process_id || !token) {
+        if (!effectiveProcessData?.project_id || !effectiveProcessData?.process_id) {
             setLoading(false);
             return;
         }
 
         const loadPurlinGirt = async () => {
             try {
-                const listRes = await fetch(
-                    `${backendUrl}/boq/purlin-girt-design/project/${effectiveProcessData.project_id}?limit=50`,
-                    { headers: { Authorization: `Bearer ${token}` } }
-                );
-                if (!listRes.ok) {
-                    setPurlinGirtData(null);
-                    setPurlinGirtSummary(null);
-                    setLoading(false);
-                    return;
-                }
-                const listJson = await listRes.json();
-                const designs = listJson.data || [];
-
-                // Match by the source QRF process_id returned by the backend.
-                const matches = designs.filter((d) => d.process_id === effectiveProcessData.process_id);
-                const matched = matches.sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))[0];
-                console.log("[QRF3DViewPage] designs found:", designs.length, "qrf process_id:", effectiveProcessData.process_id);
-                console.log("[QRF3DViewPage] design process_ids:", designs.map((d) => d.process_id));
-                console.log("[QRF3DViewPage] matched:", matched?.design_run_id);
-
+                const designs = await listPurlinDesigns(effectiveProcessData.project_id, { limit: 50 });
+                // Prefer a design linked to this QRF process; otherwise use the newest design of the project.
+                const linked = designs.filter((d) => d.process_id && d.process_id === effectiveProcessData.process_id);
+                const matched = (linked.length ? linked : designs)[0];
                 if (!matched?.design_run_id) {
                     setPurlinGirtData(null);
                     setPurlinGirtSummary(null);
                     setLoading(false);
                     return;
                 }
-
-                const detailRes = await fetch(
-                    `${backendUrl}/boq/purlin-girt-design/${matched.design_run_id}`,
-                    { headers: { Authorization: `Bearer ${token}` } }
-                );
-                if (!detailRes.ok) {
-                    setPurlinGirtData(null);
-                    setPurlinGirtSummary(null);
-                    setLoading(false);
-                    return;
-                }
-                const detailJson = await detailRes.json();
-                setPurlinGirtData(detailJson.data || null);
-                setPurlinGirtSummary(computePurlinGirtSummary(detailJson.data));
-                console.log("[QRF3DViewPage] loaded purlin-girt design", detailJson.data?.design_run_id, "members:", detailJson.data?.members?.length);
+                const detail = await getPurlinDesign(matched.design_run_id);
+                setPurlinGirtData(detail || null);
+                setPurlinGirtSummary(detail ? computePurlinGirtSummary(detail) : null);
             } catch (err) {
                 console.error("Failed to load purlin-girt data:", err);
                 setPurlinGirtData(null);
@@ -111,7 +82,7 @@ export default function QRF3DViewPage() {
         };
 
         loadPurlinGirt();
-    }, [effectiveProcessData, token]);
+    }, [effectiveProcessData]);
 
     useEffect(() => {
         console.log("[QRF3DViewPage] effectiveProcessData", effectiveProcessData);

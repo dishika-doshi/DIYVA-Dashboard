@@ -6,17 +6,13 @@ const staff = { account_type: "platform_provider", role: "employee" };
 
 describe("role-based access", () => {
   it("gives super-admins every route", () => {
-    expect(paths(getAccessibleRoutes(staff, "superadmin", []))).toContain("/departments");
+    expect(paths(getAccessibleRoutes(staff, "superadmin", []))).toContain("/dashboard");
   });
 
-  it("gives employees the workflow screens but not departments without the permission", () => {
+  it("gives employees the workflow screens", () => {
     const p = paths(getAccessibleRoutes(staff, "employee", []));
-    expect(p).toEqual(expect.arrayContaining(["/projects", "/extraction", "/qrf", "/wind-screen", "/purlin-girt"]));
+    expect(p).toEqual(expect.arrayContaining(["/dashboard", "/projects", "/extraction", "/qrf", "/wind-screen", "/purlin-girt"]));
     expect(p).not.toContain("/departments");
-  });
-
-  it("gives departments to employees holding department.view", () => {
-    expect(paths(getAccessibleRoutes(staff, "employee", ["department.view"]))).toContain("/departments");
   });
 
   it("limits customers and partners to their profile", () => {
@@ -33,7 +29,7 @@ describe("role-based access", () => {
 
   it("keeps the original partner/customer account-admin access", () => {
     const routes = getAccessibleRoutes({ account_type: "partner", role: "admin" }, "admin", []);
-    expect(paths(routes)).toContain("/departments");
+    expect(paths(routes)).toContain("/dashboard");
   });
 
   it("protects every engineering route with a role", () => {

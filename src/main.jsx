@@ -4,7 +4,7 @@ import App from "./App.jsx";
 import { BrowserRouter } from "react-router-dom";
 import { RecoilRoot } from "recoil";
 import { GoogleOAuthProvider } from "@react-oauth/google";
-import { Bounce, ToastContainer } from "react-toastify";
+import { Slide, ToastContainer } from "react-toastify";
 import { google_client_id } from "./Utils/constant.js";
 import { MOCK_MODE } from "./Config/env";
 import { installApiClient } from "./Services/apiClient";
@@ -30,16 +30,17 @@ const application = (
       </RouteErrorBoundary>
       <ToastContainer
         position="top-right"
-        autoClose={3000}
+        autoClose={2500}
+        limit={3}
+        newestOnTop
         hideProgressBar={false}
-        newestOnTop={false}
-        closeOnClick={false}
-        rtl={false}
-        pauseOnFocusLoss
-        draggable
+        closeButton
+        closeOnClick
+        pauseOnFocusLoss={false}
         pauseOnHover
-        theme="colored"
-        transition={Bounce}
+        draggable
+        theme="light"
+        transition={Slide}
       />
     </BrowserRouter>
   </RecoilRoot>
