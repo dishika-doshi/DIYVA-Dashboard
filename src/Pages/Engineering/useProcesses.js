@@ -12,7 +12,8 @@ export function useProcesses(projectId) {
     setLoading(true);
     setError("");
     try {
-      setProcesses(await listProcesses(projectId));
+      const rows = await listProcesses(projectId);
+      setProcesses(Array.isArray(rows) ? rows.filter((row) => row && typeof row === "object") : []);
     } catch (e) {
       setError(e.message || "Could not load documents.");
       setProcesses([]);
@@ -28,7 +29,8 @@ export function useProcesses(projectId) {
   // Quiet refresh driven by Socket.IO events and polling while documents are processing.
   const quietRefresh = useCallback(async () => {
     try {
-      setProcesses(await listProcesses(projectId));
+      const rows = await listProcesses(projectId);
+      setProcesses(Array.isArray(rows) ? rows.filter((row) => row && typeof row === "object") : []);
       setError("");
     } catch {
       /* keep the last good list */

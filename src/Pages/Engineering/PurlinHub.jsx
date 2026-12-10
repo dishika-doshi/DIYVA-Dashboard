@@ -12,7 +12,12 @@ const cacheKey = (projectId) => `diyva.engineering.purlinHub.${projectId}`;
 const readCache = (projectId) => {
   try {
     const raw = sessionStorage.getItem(cacheKey(projectId));
-    return raw ? JSON.parse(raw) : null;
+    const value = raw ? JSON.parse(raw) : null;
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    return {
+      windRuns: Array.isArray(value.windRuns) ? value.windRuns.filter((row) => row && typeof row === "object") : [],
+      designs: Array.isArray(value.designs) ? value.designs.filter((row) => row && typeof row === "object") : [],
+    };
   } catch {
     return null;
   }
@@ -41,10 +46,12 @@ function PurlinRuns({ projectId }) {
     setLoading(true);
     setError("");
     try {
-      const [wind, purlin] = await Promise.all([
+      const [windResponse, purlinResponse] = await Promise.all([
         listWindApiRuns({ projectId }),
         listPurlinDesigns(projectId),
       ]);
+      const wind = Array.isArray(windResponse) ? windResponse.filter((row) => row && typeof row === "object") : [];
+      const purlin = Array.isArray(purlinResponse) ? purlinResponse.filter((row) => row && typeof row === "object") : [];
       setWindRuns(wind);
       setDesigns(purlin);
       setDataLoaded(true);

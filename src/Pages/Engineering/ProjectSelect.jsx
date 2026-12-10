@@ -23,7 +23,7 @@ export default function ProjectSelect({ value, onChange }) {
   useEffect(() => {
     let cancelled = false;
     listProjects({ limit: 100 })
-      .then(({ items: rows }) => { if (!cancelled) setItems(rows); })
+      .then(({ items: rows }) => { if (!cancelled) setItems(Array.isArray(rows) ? rows.filter((row) => row && typeof row === "object") : []); })
       .catch((e) => { if (!cancelled) setError(e.message || "Could not load projects."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
