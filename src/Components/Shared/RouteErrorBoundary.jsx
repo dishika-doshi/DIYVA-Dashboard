@@ -29,6 +29,12 @@ export default class RouteErrorBoundary extends React.Component {
         <p style={{ color: "var(--text-3)", fontSize: 14, margin: "0 0 18px" }}>
           Your data is safe. Reload the screen, or go back and try again.
         </p>
+        <details style={{ margin: "0 auto 18px", maxWidth: 440, textAlign: "left", color: "var(--text-3)", fontSize: 12 }}>
+          <summary style={{ cursor: "pointer", marginBottom: 8 }}>Technical details</summary>
+          <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0 }}>
+            {this.state.error?.message || String(this.state.error)}
+          </pre>
+        </details>
         <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
           <button className="dx-btn dx-btn-primary" onClick={() => this.setState({ error: null })}>Try again</button>
           <button className="dx-btn dx-btn-ghost" onClick={() => window.location.assign("/dashboard")}>Go to Dashboard</button>
