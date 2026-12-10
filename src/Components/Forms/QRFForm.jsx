@@ -3,6 +3,7 @@ import _ from 'lodash';
 import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import ViewChanges from '../Shared/ViewChanges';
 import { regenerateQRF, deleteProcess } from '../../Services/projectApi';
+import { normalizeQrfData } from '../../Utils/qrfReview';
 
 // ==================== FORMAT DETECTION ====================
 
@@ -1619,15 +1620,16 @@ const CategorizedQRFForm = ({ initialData, onSubmit, readOnly = false, selectedP
 // ==================== MAIN EXPORT ====================
 
 const QRFForm = (props) => {
-    const { initialData } = props;
-    const format = detectFormat(initialData);
+    const normalizedInitialData = normalizeQrfData(props.initialData);
+    const normalizedProps = { ...props, initialData: normalizedInitialData };
+    const format = detectFormat(normalizedInitialData);
 
     if (format === 'legacy') {
-        return <LegacyQRFForm {...props} />;
+        return <LegacyQRFForm {...normalizedProps} />;
     }
 
     if (format === 'categorized') {
-        return <CategorizedQRFForm {...props} />;
+        return <CategorizedQRFForm {...normalizedProps} />;
     }
 
     return (

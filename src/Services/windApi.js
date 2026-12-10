@@ -62,9 +62,14 @@ const authHeader = () => {
   return token ? { Authorization: `Bearer ${token}` } : {};
 };
 
+const ngrokHeader = () => env.windApiUrl.includes("ngrok-free.app")
+  ? { "ngrok-skip-browser-warning": "true" }
+  : {};
+
 // Content-Type only when there is a body: a GET that carries it forces a CORS preflight (an extra round-trip
 // through the tunnel, and one more request that can stall) for no benefit.
 const windHeaders = (withBody = false) => ({
+  ...ngrokHeader(),
   ...(withBody ? { "Content-Type": "application/json" } : {}),
   ...authHeader(),
 });
@@ -164,6 +169,10 @@ export const calculateWind = (payload) =>
 
 export const getWindStatus = (runId) => windRequest(`/status/${encodeURIComponent(runId)}`, { method: "GET" });
 export const getWindResults = (runId) => windRequest(`/results/${encodeURIComponent(runId)}`, { method: "GET" });
+export const deleteWindRun = (runId) => {
+  if (!runId) throw new Error("A wind run id is required to delete a calculation.");
+  return windRequest(`/runs/${encodeURIComponent(runId)}`, { method: "DELETE" });
+};
 
 // The OpenAPI file leaves the response bodies unspecified, so read them defensively.
 export const pickRunId = (res) => res?.run_id ?? res?.runId ?? res?.id ?? res?.data?.run_id ?? res?.data?.id ?? null;
@@ -400,7 +409,7 @@ async function fetchImageBlob(abs, extraHeaders = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 45000);
   try {
-    const res = await fetch(abs, { headers: { ...authHeader(), ...extraHeaders }, signal: ctrl.signal });
+    const res = await fetch(abs, { headers: { ...ngrokHeader(), ...authHeader(), ...extraHeaders }, signal: ctrl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const blob = await res.blob();
     if (!blob.type.startsWith("image/") && blob.type !== "application/octet-stream") throw new Error(`not an image (${blob.type || "unknown type"})`);
@@ -469,27 +478,84 @@ export function removeDirectRun(runId) {
 }
 
 /** Wind-form values found in an approved QRF json (empty object if none); the user can edit everything. */
-const num = (x) => {
-  const raw = x && typeof x === "object" ? x.details ?? x.value : x;
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? String(n) : "";
+const valueAt = (obj, ...paths) => {
+  for (const path of paths) {
+    const value = path.split(".").reduce((current, key) => current?.[key], obj);
+    if (value !== undefined && value !== null && value !== "") return value;
+  }
+  return undefined;
 };
+
+const num = (x, { millimetresToMetres = false } = {}) => {
+  const raw = x && typeof x === "object" ? x.details ?? x.value : x;
+  const text = String(raw ?? "").trim();
+  const match = text.match(/([+-]?(?:\d+(?:\.\d*)?|\.\d+))(?:\s*(mm|cm|m)\b)?/i);
+  if (!match) return "";
+  let n = Number(match[1]);
+  if (millimetresToMetres && match[2]?.toLowerCase() === "mm") n /= 1000;
+  return Number.isFinite(n) && n > 0 ? String(Number(n.toFixed(4))) : "";
+};
+
+const roofAngle = (explicitAngle, slope) => {
+  const direct = num(explicitAngle);
+  if (direct) return direct;
+  const text = String(slope ?? "");
+  const ratio = text.match(/(\d+(?:\.\d+)?)\s*(?:in|\/)\s*(\d+(?:\.\d+)?)/i);
+  if (ratio) {
+    const rise = Number(ratio[1]);
+    const run = Number(ratio[2]);
+    if (run > 0) return String(Number((Math.atan(rise / run) * 180 / Math.PI).toFixed(2)));
+  }
+  return num(slope);
+};
+
 export function prefillFromQrf(json) {
   if (!json) return {};
   const dims = json.category_4_dimensions_geometry || {};
-  const site = json.category_2_client_project_info?.site_location;
+  const design = json.category_15_design_data || {};
+  const site = valueAt(json, "client.site_location", "category_2_client_project_info.client.site_location", "category_2_client_project_info.site_location");
   const loc = site && typeof site === "object" ? site.details ?? site.value : site;
   const out = {
-    building_width: num(dims.total_width_m),
-    building_length: num(dims.total_length_m),
-    eave_height: num(dims.eave_height_m),
-    roof_slope_ratio: num(dims.roof_slope_deg),
-    tributary_bay_spacing: num(dims.bay_spacing_m),
-    purlin_spacing: num(dims.purlin_spacing_m),
-    girt_spacing: num(dims.girt_spacing_m),
+    building_width: num(valueAt(json, "geometry.total_width_cc_m", "areas.total_width_cc_m") ?? valueAt(dims, "total_width_m", "total_width_cc_m", "geometry.total_width_cc_m", "areas.total_width_cc_m"), { millimetresToMetres: true }),
+    building_length: num(valueAt(json, "geometry.total_length_cc_m", "areas.total_length_cc_m") ?? valueAt(dims, "total_length_m", "total_length_cc_m", "geometry.total_length_cc_m", "areas.total_length_cc_m"), { millimetresToMetres: true }),
+    eave_height: num(valueAt(json, "geometry.eave_height_m", "areas.eave_height_m") ?? valueAt(dims, "eave_height_m", "geometry.eave_height_m", "areas.eave_height_m"), { millimetresToMetres: true }),
+    roof_slope_ratio: roofAngle(valueAt(json, "geometry.roof_slope_deg") ?? valueAt(dims, "roof_slope_deg", "geometry.roof_slope_deg"), valueAt(json, "geometry.roof_slope") ?? valueAt(dims, "roof_slope", "geometry.roof_slope")),
+    tributary_bay_spacing: num(valueAt(json, "geometry.longitudinal_distance_between_grids", "geometry.bay_spacing_side_wall") ?? valueAt(dims, "bay_spacing_m", "longitudinal_distance_between_grids", "bay_spacing_side_wall", "geometry.longitudinal_distance_between_grids"), { millimetresToMetres: true }),
+    purlin_spacing: num(valueAt(json, "design.purlin_girt_spacing") ?? valueAt(design, "purlin_spacing_m", "purlin_girt_spacing"), { millimetresToMetres: true }),
+    girt_spacing: num(valueAt(json, "design.girt_spacing") ?? valueAt(design, "girt_spacing_m"), { millimetresToMetres: true }),
     location_description: typeof loc === "string" ? loc : "",
   };
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== ""));
+}
+
+/** QRF values accepted by POST /api/v1/purlin-girt/calculate as building_inputs. */
+export function purlinBuildingInputsFromQrf(json) {
+  if (!json) return undefined;
+  const dims = json.category_4_dimensions_geometry || {};
+  const roofType = valueAt(json, "geometry.roof_profile_type", "areas.roof_profile_type")
+    ?? valueAt(dims, "roof_profile_type", "geometry.roof_profile_type", "areas.roof_profile_type");
+  const roofSheeting = valueAt(json, "sheeting.roof.sheeting", "category_6_sheeting.roof.sheeting", "category_6_sheeting.sheeting.roof.sheeting");
+  const wallSheeting = valueAt(json, "sheeting.wall.sheeting", "category_6_sheeting.wall.sheeting", "category_6_sheeting.sheeting.wall.sheeting");
+  const baySpacing = valueAt(json, "geometry.bay_spacing_side_wall")
+    ?? valueAt(dims, "geometry.bay_spacing_side_wall", "bay_spacing_side_wall");
+  const grid = valueAt(json, "geometry.grid_reference")
+    ?? valueAt(dims, "geometry.grid_reference", "grid_reference");
+  const gridMatch = String(grid || "").match(/(?:frame\s+lines?\s*)?(\d+)\s*(?:to|-)\s*(\d+)/i);
+  const outsideWidthRaw = valueAt(json, "geometry.total_width_oo_m", "areas.total_width_oo_m")
+    ?? valueAt(dims, "geometry.total_width_oo_m", "areas.total_width_oo_m", "total_width_oo_m");
+  const outsideWidth = /unconfirmed/i.test(String(outsideWidthRaw || ""))
+    ? ""
+    : num(outsideWidthRaw, { millimetresToMetres: true });
+  const roofTypeText = String(roofType || "").toLowerCase();
+  const buildingInputs = {
+    ...(roofTypeText.includes("gable") ? { roof_type: "double slope" } : roofTypeText ? { roof_type: roofType } : {}),
+    ...(typeof roofSheeting === "string" && roofSheeting ? { roof_sheeting: roofSheeting.slice(0, 300) } : {}),
+    ...(typeof wallSheeting === "string" && wallSheeting ? { wall_sheeting: wallSheeting.slice(0, 300) } : {}),
+    ...(typeof baySpacing === "string" && baySpacing ? { bay_spacing_side_wall: baySpacing.slice(0, 500) } : {}),
+    ...(gridMatch ? { grid_reference: `${gridMatch[1]}-${gridMatch[2]}` } : {}),
+    ...(outsideWidth ? { building_width_o_to_o_m: Number(outsideWidth) } : {}),
+  };
+  return Object.keys(buildingInputs).length ? buildingInputs : undefined;
 }
 
 
@@ -505,4 +571,7 @@ export function readCachedWindResult(runId) {
   } catch {
     return null;
   }
+}
+export function removeCachedWindResult(runId) {
+  try { sessionStorage.removeItem(resultKey(runId)); } catch { /* storage unavailable */ }
 }

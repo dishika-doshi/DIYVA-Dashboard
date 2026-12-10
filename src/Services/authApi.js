@@ -1,4 +1,3 @@
-import { authServiceUrl } from "../Utils/constant";
 import { env } from "../Config/env";
 
 const credentialAuthUrl = (path) => {
@@ -35,14 +34,11 @@ export const signupWithAuthService = ({ email, password }) => {
   return credentialRequest("signup", { email, password });
 };
 
-// Normalize backend URL and ensure /v1 is included only once.
-const configuredBase = (authServiceUrl || "https://17p5cddp-8001.inc1.devtunnels.ms/")
-  .trim()
-  .replace(/\/+$/, "");
-
-export const AUTH_API_BASE = configuredBase.endsWith("/v1")
-  ? configuredBase
-  : `${configuredBase}/v1`;
+// Keep all auth routes on the same backend origin as wind and purlin.
+const configuredBase = (env.authBaseUrl || env.windApiUrl || "").replace(/\/+$/, "");
+export const AUTH_API_BASE = configuredBase
+  ? (configuredBase.endsWith("/api/v1") ? configuredBase : `${configuredBase}/api/v1`)
+  : "";
 
 
 // fetch that gives up instead of hanging forever when the server never answers.
@@ -50,7 +46,12 @@ async function fetchWithTimeout(url, options = {}, ms = 20000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    const ngrokHeader = AUTH_API_BASE.includes("ngrok-free.app") ? { "ngrok-skip-browser-warning": "true" } : {};
+    return await fetch(url, {
+      ...options,
+      headers: { ...ngrokHeader, ...(options.headers || {}) },
+      signal: controller.signal,
+    });
   } catch (err) {
     if (err?.name === "AbortError") {
       const timeout = new Error(
@@ -109,11 +110,13 @@ async function readJson(response) {
 // ======================================
 
 export async function getCsrfToken() {
+  if (!AUTH_API_BASE) throw new Error("The authentication API is not configured.");
   const response = await fetch(`${AUTH_API_BASE}/auth/csrf`, {
     method: "GET",
     credentials: "include",
     headers: {
       Accept: "application/json",
+      ...(AUTH_API_BASE.includes("ngrok-free.app") ? { "ngrok-skip-browser-warning": "true" } : {}),
     },
   });
 
@@ -167,6 +170,7 @@ export async function requestRegistration(email) {
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
+        ...(AUTH_API_BASE.includes("ngrok-free.app") ? { "ngrok-skip-browser-warning": "true" } : {}),
       },
       body: JSON.stringify({
         email: email.trim(),
@@ -194,6 +198,7 @@ export async function resendRegistrationVerification(email) {
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
+        ...(AUTH_API_BASE.includes("ngrok-free.app") ? { "ngrok-skip-browser-warning": "true" } : {}),
       },
       body: JSON.stringify({
         email: email.trim(),
@@ -221,6 +226,7 @@ export async function verifyRegistrationEmail(token) {
       headers: {
         Accept: "application/json",
         "Content-Type": "application/json",
+        ...(AUTH_API_BASE.includes("ngrok-free.app") ? { "ngrok-skip-browser-warning": "true" } : {}),
       },
       body: JSON.stringify({
         token,

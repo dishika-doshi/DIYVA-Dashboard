@@ -8,6 +8,7 @@ import {
   uid, DEV_USER_ID, USERS, QRF_DIMS, WIND_SECTIONS,
   seedDepartments, buildQrf, buildWindOutputs, buildPurlinDesign, buildDes,
 } from "./mockData";
+import approvedKnackQrf from "./approvedKnackQrf.json";
 
 const STORAGE_KEY = "diyva.mockdb.v3";
 const DAY = 86400000;
@@ -229,13 +230,81 @@ function load() {
 function save() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch { /* quota / disabled */ }
 }
+
+const KNACK_PROJECT_ID = "prj-1007-knack-kadi";
+const KNACK_QRF_PROCESS_ID = "qrf-knack-kadi-approved";
+
+function ensureKnackProjectAndQrf(data) {
+  data.projects ||= [];
+  data.files ||= {};
+  data.projectStages ||= {};
+  data.processes ||= [];
+  data.stages ||= [];
+  data.access ||= {};
+  const project = data.projects.find((item) => item.project_id === KNACK_PROJECT_ID);
+  if (!project) {
+    data.projects.push({
+      project_id: KNACK_PROJECT_ID,
+      project_name: "KNACK PACKAGING PVT. LTD. - Kadi",
+      client_company_name: "KNACK PACKAGING PVT. LTD.",
+      partner_name: "",
+      partner_details: null,
+      status: "active",
+      completion_percentage: 25,
+      created_at: iso(Date.now()),
+      qrf: "knack",
+    });
+  }
+  data.files[KNACK_PROJECT_ID] ||= makeFiles(KNACK_PROJECT_ID, [
+    ["KNACK_PACKAGING_KADI_QRF.json", true, 27094],
+  ], 0);
+  data.access ||= {};
+  data.projectStages[KNACK_PROJECT_ID] ||= data.stages.map((stage, index) => {
+    data.access[stage.department_id] ||= {};
+    data.access[stage.department_id][DEV_USER_ID] ||= "admin";
+    return {
+      stage_id: stage.stage_id,
+      department_id: stage.department_id,
+      stage_name: stage.stage_name,
+      stage_description: stage.stage_description,
+      priority: (index % 3) + 1,
+      status: "pending",
+      is_completed: false,
+      deadline: iso(Date.now() + (index + 3) * 4 * DAY),
+      members: [{ user_id: DEV_USER_ID }],
+    };
+  });
+
+  if (!data.processes.some((item) => item.process_id === KNACK_QRF_PROCESS_ID)) {
+    const version = makeVersion({
+      processId: KNACK_QRF_PROCESS_ID,
+      projectId: KNACK_PROJECT_ID,
+      version: 1,
+      status: "approved",
+      type: "qrf",
+      json: approvedKnackQrf,
+      days: 0,
+      approved: true,
+      files: data.files[KNACK_PROJECT_ID],
+    });
+    data.processes.push({
+      process_id: KNACK_QRF_PROCESS_ID,
+      project_id: KNACK_PROJECT_ID,
+      version_list: [version],
+    });
+  }
+}
+
 export function getDb() {
-  if (!db) { db = load() || seed(); save(); }
+  if (!db) db = load() || seed();
+  ensureKnackProjectAndQrf(db);
+  save();
   return db;
 }
 export function resetMockDb() {
   try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
   db = seed();
+  ensureKnackProjectAndQrf(db);
   save();
 }
 

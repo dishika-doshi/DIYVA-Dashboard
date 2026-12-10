@@ -7,7 +7,7 @@
 This is the **DIY-VA** frontend — a React-based admin/dashboard panel for the diyprefab platform. It provides a centralized interface for managing employees, projects, tasks, deals, departments, contacts, grievances, partnerships, file-processing workflows (QRF / STAAD / BOQ / Proposal), real-time chat, and notifications. The app is role-aware and supports multiple account types: `customer`, `partner`, `employee`, `admin`, and `superadmin`.
 
 Production URL: `https://dashboard.diyprefab.com`  
-Backend API base: `https://backend.diyprefab.com/api/v1`  
+Backend API base: `https://backend-xwaz.onrender.com/api/v1`  
 Socket server: `https://socket.diyprefab.com`
 
 ## Technology Stack

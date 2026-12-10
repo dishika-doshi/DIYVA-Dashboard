@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useRecoilValue } from "recoil";
 import { toast } from "react-toastify";
-import { Wind, Grid3x3, Loader2, Play, ExternalLink, AlertTriangle, SlidersHorizontal, Trash2, Eye } from "lucide-react";
+import { Wind, Grid3x3, Loader2, Play, ExternalLink, AlertTriangle, SlidersHorizontal, Trash2, Eye, FileText } from "lucide-react";
 import EngineeringShell from "./EngineeringShell";
 import { useProcesses } from "./useProcesses";
 import { useShellRefresh, useShellAction } from "./ShellRefresh";
 import WindInputModal from "../../Components/projects/WindInputModal";
-import { listDirectRuns, listWindApiRuns, removeDirectRun, prefillFromQrf } from "../../Services/windApi";
+import { deleteWindRun, listDirectRuns, listWindApiRuns, removeCachedWindResult, removeDirectRun, prefillFromQrf } from "../../Services/windApi";
 import { LoadState, StatusChip, fmtDate } from "./Bits";
 import { userIdState } from "../../State/User";
 import {
@@ -55,13 +55,67 @@ function DirectWind({ projectId, rows, runs, setRuns, reloadRuns, loading, error
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [resume, setResume] = useState(null);
-  const prefill = useMemo(() => prefillFromQrf(rows.find((r) => r.approvedVersion)?.approvedVersion?.process_json), [rows]);
+  const [deletingRun, setDeletingRun] = useState(null);
+  const [selectedQrfId, setSelectedQrfId] = useState("");
+  const approvedQrfs = rows.filter((row) => String(row.process_type).toLowerCase() === "qrf" && row.status === "approved" && row.approvedVersion);
+  const selectedQrf = approvedQrfs.find((row) => row.process_id === selectedQrfId) || approvedQrfs[0] || null;
+  const selectedQrfData = selectedQrf?.approvedVersion?.process_json;
+  const prefill = useMemo(() => prefillFromQrf(selectedQrfData), [selectedQrfData]);
 
   const openNew = () => { setResume(null); setOpen(true); };
+  const openForQrf = (qrf) => { setSelectedQrfId(qrf.process_id); setResume(null); setOpen(true); };
+  const removeRun = async (run) => {
+    if (run.localOnly) {
+      removeDirectRun(run.run_id);
+      removeCachedWindResult(run.run_id);
+      setRuns((prev) => prev.filter((item) => item.run_id !== run.run_id));
+      return;
+    }
+    if (!window.confirm("Delete this wind calculation and its saved results? This cannot be undone.")) return;
+    setDeletingRun(run.run_id);
+    try {
+      await deleteWindRun(run.run_id);
+      removeDirectRun(run.run_id);
+      removeCachedWindResult(run.run_id);
+      setRuns((prev) => prev.filter((item) => item.run_id !== run.run_id));
+      toast.success("Wind calculation deleted.");
+      await reloadRuns();
+    } catch (err) {
+      toast.error(err?.message || "Could not delete the wind calculation.");
+    } finally {
+      setDeletingRun(null);
+    }
+  };
   useShellAction({ label: "Wind inputs", icon: SlidersHorizontal, onClick: openNew });
 
   return (
     <>
+      <section className="wr-section" aria-label="Approved QRFs for wind calculation">
+        <div className="wr-head">
+          <h2><FileText size={15} /> Approved QRFs</h2>
+          <span className="pf-count">{approvedQrfs.length}</span>
+        </div>
+        {approvedQrfs.length === 0 ? (
+          <p className="eng-row-note">Approve a QRF for this project to use its values in wind calculations.</p>
+        ) : approvedQrfs.map((qrf) => {
+          const json = qrf.approvedVersion.process_json || {};
+          const client = json["client.client_name"] || json.category_2_client_project_info?.client?.client_name || json.category_2_client_project_info?.client_name;
+          const building = json["building.building_name"] || json.category_3_building_identification?.building?.building_name || json.category_3_building_identification?.building_name;
+          return (
+            <div className="wr-row" key={qrf.process_id}>
+              <span className="wr-ico"><FileText size={16} /></span>
+              <div className="wr-main">
+                <b title={client || building || qrf.process_id}>{client || building || "Approved QRF"}</b>
+                <small>{building && client ? `${building} · ` : ""}Approved v{qrf.approvedVersion.version ?? qrf.version ?? 1} · {qrf.process_id}</small>
+              </div>
+              <span className="dx-chip dx-chip-ok">approved</span>
+              <button type="button" className="dx-btn dx-btn-primary dx-btn-sm" onClick={() => openForQrf(qrf)}>
+                <Play size={14} /> Calculate from this QRF
+              </button>
+            </div>
+          );
+        })}
+      </section>
       <LoadState loading={false} error={error} onRetry={reloadRuns} empty={runs.length === 0} emptyText={loading ? "Loading wind calculations…" : "No wind calculations for this project yet. Start a wind calculation to see it here."}>
       <section className="wr-section" aria-label="Wind calculations">
         <div className="wr-head">
@@ -81,7 +135,7 @@ function DirectWind({ projectId, rows, runs, setRuns, reloadRuns, loading, error
             >
               <Eye size={14} /> {r.status === "completed" ? "View results" : "Open"}
             </button>
-            {r.localOnly && <button type="button" className="wr-del" title="Remove local history entry" aria-label="Remove from this list" onClick={() => { removeDirectRun(r.run_id); setRuns((prev) => prev.filter((run) => run.run_id !== r.run_id)); }}><Trash2 size={15} /></button>}
+            <button type="button" className="wr-del" title={r.localOnly ? "Remove local history entry" : "Delete wind calculation"} aria-label={r.localOnly ? "Remove from this list" : "Delete wind calculation"} disabled={deletingRun === r.run_id} onClick={() => removeRun(r)}><Trash2 size={15} /></button>
           </div>
         ))}
       </section>

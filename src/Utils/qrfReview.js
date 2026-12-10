@@ -14,6 +14,86 @@ export const normalizeQrfData = (data) => {
             }
         });
     }
+
+    // Some approved QRFs are stored as a flat object whose keys are paths
+    // (for example `client.client_name`) rather than category objects.
+    // Move those values into the same category structure rendered by QRFForm.
+    const categoryForPath = (path) => {
+        const [root, section] = path.split(".");
+        const categories = {
+            header: "category_1_header_metadata",
+            client: "category_2_client_project_info",
+            building: "category_3_building_identification",
+            geometry: "category_4_dimensions_geometry",
+            areas: "category_4_dimensions_geometry",
+            modifiers: "category_5_structural_components",
+            structure: "category_5_structural_components",
+            sheeting: "category_6_sheeting",
+            pipe_rack: "category_7_pipe_rack_cable_tray",
+            accessories: "category_8_accessories",
+            crane: "category_9_crane_details",
+            canopy: "category_10_canopy_details",
+            mezzanine: "category_11_mezzanine_floor",
+            additional: "category_14_additional_structure",
+            design: "category_15_design_data",
+            notes: "category_16_special_notes",
+            quality: "category_17_quality_specifications",
+            material_spec: "category_18_material_specification",
+            makes: "category_19_material_description",
+            client_scope: "category_20_client_responsibilities",
+            marketing: "category_21_marketing_contact",
+            existing: "category_22_existing_structure",
+            staad: "staad_pro_mapping",
+        };
+        if (root === "finish") {
+            return section?.startsWith("surface_preparation")
+                ? "category_12_surface_preparation"
+                : "category_13_painting_details";
+        }
+        return categories[root];
+    };
+    const flatSources = [normalized];
+    if (normalized.output && typeof normalized.output === "object" && !Array.isArray(normalized.output)) {
+        flatSources.push(normalized.output);
+    }
+    const mergeMissing = (target, source) => {
+        Object.entries(source).forEach(([key, value]) => {
+            if (target[key] === undefined) target[key] = value;
+            else if (target[key] && value && typeof target[key] === "object" && typeof value === "object" && !Array.isArray(target[key]) && !Array.isArray(value)) {
+                mergeMissing(target[key], value);
+            }
+        });
+        return target;
+    };
+    flatSources.forEach((source) => {
+        Object.entries(source).forEach(([path, value]) => {
+            if (!path.includes(".") || typeof value === "undefined") return;
+            const category = categoryForPath(path);
+            if (!category) return;
+            const segments = path.split(".");
+            let nested = {};
+            let cursor = nested;
+            segments.slice(1).forEach((segment, index, suffix) => {
+                if (index === suffix.length - 1) cursor[segment] = value;
+                else cursor = cursor[segment] = {};
+            });
+            const existingCategory = source[category] && typeof source[category] === "object" && !Array.isArray(source[category])
+                ? source[category]
+                : {};
+            source[category] = mergeMissing(existingCategory, nested);
+            delete source[path];
+        });
+    });
+    if (normalized.output && typeof normalized.output === "object") {
+        Object.entries(normalized.output).forEach(([key, value]) => {
+            if (key.startsWith("category_") || key === "staad_pro_mapping") {
+                const existingCategory = normalized[key] && typeof normalized[key] === "object" && !Array.isArray(normalized[key])
+                    ? normalized[key]
+                    : {};
+                normalized[key] = mergeMissing(existingCategory, value && typeof value === "object" ? value : {});
+            }
+        });
+    }
     return normalized;
 };
 
