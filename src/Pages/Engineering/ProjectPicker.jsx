@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, FolderKanban, Search, RefreshCw } from "lucide-react";
 import { listProjects } from "../../Services/workflowApi";
+import { displayText } from "./Bits";
 
 // Loads the local demo projects and lets the user pick one.
 export default function ProjectPicker({ onSelect }) {
@@ -81,10 +82,10 @@ export default function ProjectPicker({ onSelect }) {
             >
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: "block", fontWeight: 700, color: "var(--text)" }}>
-                  {p.project_name || "Untitled project"}
+                  {displayText(p.project_name, "Untitled project")}
                 </span>
                 <span style={{ display: "block", fontSize: 12, color: "var(--text-3)" }}>
-                  {p.client_company_name || "—"}
+                  {displayText(p.client_company_name, "—")}
                 </span>
               </span>
               <ArrowRight size={18} style={{ color: "var(--brand)", flexShrink: 0 }} />

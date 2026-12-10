@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, FolderKanban, Loader2, Search } from "lucide-react";
 import { listProjects } from "../../Services/workflowApi";
+import { displayText } from "./Bits";
 
 const SEARCH_THRESHOLD = 6; // show the search box once the list is longer than this
 
@@ -34,7 +35,7 @@ export default function ProjectSelect({ value, onChange }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return items;
-    return items.filter((p) => `${p.project_name || ""} ${p.client_company_name || ""}`.toLowerCase().includes(q));
+    return items.filter((p) => `${displayText(p.project_name)} ${displayText(p.client_company_name)}`.toLowerCase().includes(q));
   }, [items, query]);
 
   const openMenu = () => {
@@ -86,7 +87,7 @@ export default function ProjectSelect({ value, onChange }) {
   };
 
   const disabled = loading || !!error;
-  const label = loading ? "Loading projects…" : error ? "Projects unavailable" : selected?.project_name || (items.length ? "Select a project" : "No projects yet");
+  const label = loading ? "Loading projects…" : error ? "Projects unavailable" : displayText(selected?.project_name, items.length ? "Select a project" : "No projects yet");
 
   return (
     <div className="psel" ref={wrapRef} onKeyDown={onKeyDown}>
@@ -146,8 +147,8 @@ export default function ProjectSelect({ value, onChange }) {
                   >
                     <span className="psel-item-ico"><FolderKanban size={14} /></span>
                     <span className="psel-item-text">
-                      <b>{p.project_name || "Untitled project"}</b>
-                      {p.client_company_name && <small>{p.client_company_name}</small>}
+                      <b>{displayText(p.project_name, "Untitled project")}</b>
+                      {displayText(p.client_company_name) && <small>{displayText(p.client_company_name)}</small>}
                     </span>
                     {isSel && <Check size={15} className="psel-check" />}
                   </li>

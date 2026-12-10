@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import { ExternalLink, Grid3x3, Loader2, Play, Wind } from "lucide-react";
 import EngineeringShell from "./EngineeringShell";
 import { useShellRefresh } from "./ShellRefresh";
-import { StatusChip, fmtDate } from "./Bits";
+import { StatusChip, fmtDate, displayText } from "./Bits";
 import { useProcesses } from "./useProcesses";
 import { calculatePurlinGirt, listPurlinDesigns, listWindApiRuns, pickStatus, purlinBuildingInputsFromQrf } from "../../Services/windApi";
 
@@ -98,8 +98,8 @@ function PurlinRuns({ projectId }) {
           <div className="eng-list">
             {approvedQrfs.map((qrf) => {
               const json = qrf.approvedVersion.process_json || {};
-              const client = json["client.client_name"] || json.category_2_client_project_info?.client?.client_name || json.category_2_client_project_info?.client_name;
-              const building = json["building.building_name"] || json.category_3_building_identification?.building?.building_name || json.category_3_building_identification?.building_name;
+              const client = displayText(json["client.client_name"] || json.category_2_client_project_info?.client?.client_name || json.category_2_client_project_info?.client_name);
+              const building = displayText(json["building.building_name"] || json.category_3_building_identification?.building?.building_name || json.category_3_building_identification?.building_name);
               return (
                 <div className="eng-row" key={qrf.process_id}>
                   <div className="eng-row-main">
@@ -128,7 +128,7 @@ function PurlinRuns({ projectId }) {
             {completedWind.map((run) => (
               <div className="eng-row" key={run.run_id}>
                 <div className="eng-row-main">
-                  <div><div className="eng-row-title">{run.location || run.inputs?.location_description || "Wind calculation"}</div><div className="eng-row-meta">{fmtDate(run.created_at)} · {run.run_id}</div></div>
+                  <div><div className="eng-row-title">{displayText(run.location || run.inputs?.location_description, "Wind calculation")}</div><div className="eng-row-meta">{fmtDate(run.created_at)} · {run.run_id}</div></div>
                   <StatusChip status={run.status || "completed"} />
                   <button type="button" className="dx-btn dx-btn-primary dx-btn-sm" disabled={!!busyRun} onClick={() => start(run)}>
                     {busyRun === run.run_id ? <Loader2 size={14} className="tw-animate-spin" /> : <Play size={14} />} Design from this run

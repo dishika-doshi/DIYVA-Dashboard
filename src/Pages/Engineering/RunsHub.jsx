@@ -8,7 +8,7 @@ import { useProcesses } from "./useProcesses";
 import { useShellRefresh, useShellAction } from "./ShellRefresh";
 import WindInputModal from "../../Components/projects/WindInputModal";
 import { deleteWindRun, listDirectRuns, listWindApiRuns, removeCachedWindResult, removeDirectRun, prefillFromQrf } from "../../Services/windApi";
-import { LoadState, StatusChip, fmtDate } from "./Bits";
+import { LoadState, StatusChip, fmtDate, displayText } from "./Bits";
 import { userIdState } from "../../State/User";
 import {
   calcReadiness, windPrerequisite, purlinPrerequisite, inferRunRevision, isRunStale,
@@ -99,8 +99,8 @@ function DirectWind({ projectId, rows, runs, setRuns, reloadRuns, loading, error
           <p className="eng-row-note">Approve a QRF for this project to use its values in wind calculations.</p>
         ) : approvedQrfs.map((qrf) => {
           const json = qrf.approvedVersion.process_json || {};
-          const client = json["client.client_name"] || json.category_2_client_project_info?.client?.client_name || json.category_2_client_project_info?.client_name;
-          const building = json["building.building_name"] || json.category_3_building_identification?.building?.building_name || json.category_3_building_identification?.building_name;
+          const client = displayText(json["client.client_name"] || json.category_2_client_project_info?.client?.client_name || json.category_2_client_project_info?.client_name);
+          const building = displayText(json["building.building_name"] || json.category_3_building_identification?.building?.building_name || json.category_3_building_identification?.building_name);
           return (
             <div className="wr-row" key={qrf.process_id}>
               <span className="wr-ico"><FileText size={16} /></span>
@@ -125,7 +125,7 @@ function DirectWind({ projectId, rows, runs, setRuns, reloadRuns, loading, error
           <div key={r.run_id} className="wr-row">
             <span className="wr-ico"><Wind size={16} /></span>
             <div className="wr-main">
-              <b title={r.location}>{r.location || "Direct wind calculation"}</b>
+              <b title={displayText(r.location)}>{displayText(r.location, "Direct wind calculation")}</b>
               <small>{fmtDate(r.created_at)} · {r.run_id}</small>
             </div>
             <span className={`dx-chip ${RUN_TONE[r.status] || ""}`}>{r.status || "unknown"}</span>

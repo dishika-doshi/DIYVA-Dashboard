@@ -1,5 +1,18 @@
 import { RefreshCw } from "lucide-react";
 
+export const displayText = (value, fallback = "") => {
+  if (value === null || value === undefined || value === "") return fallback;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map((item) => displayText(item)).filter(Boolean).join(", ") || fallback;
+  if (typeof value === "object") {
+    for (const key of ["details", "value", "desc", "description", "name", "label"]) {
+      const text = displayText(value[key]);
+      if (text) return text;
+    }
+  }
+  return fallback;
+};
+
 export const STATUS_TONE = {
   approved: "dx-chip-ok",
   processing: "dx-chip-warn",
