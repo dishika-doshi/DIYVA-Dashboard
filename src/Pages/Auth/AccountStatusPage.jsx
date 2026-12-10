@@ -1,10 +1,10 @@
 import React from 'react';
+import { endSession } from '../../Services/session';
 
 const AccountStatusPage = ({ status }) => {
     // Logout function
     const handleLogout = () => {
-        localStorage.removeItem('token');
-        window.location.reload();
+        void endSession();
     };
 
     // Professional status configuration with "tw-" prefix

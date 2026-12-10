@@ -28,7 +28,6 @@ import {
   clearPendingSession,
   createTenant,
   getMemberships,
-  logoutFromAuthService,
   readPendingSession,
   refreshSession,
   savePendingSession,
@@ -36,6 +35,7 @@ import {
 } from "../../Services/authApi";
 import { AuthAlert, AuthField, FormHeader, GhostButton, PrimaryButton } from "../../Components/Auth/AuthUI";
 import { EASE, fadeUp } from "../../Components/Auth/authMotion";
+import { endSession } from "../../Services/session";
 
 const viewVariants = {
   hidden: { opacity: 0, y: 14 },
@@ -102,12 +102,8 @@ const PostLogin = () => {
     navigate("/auth/signin", { replace: true });
   }, [navigate]);
 
-  const signOut = async () => {
-    try {
-      await logoutFromAuthService();
-    } catch {
-      /* best effort */
-    }
+  const signOut = () => {
+    void endSession();
     backToSignIn();
   };
 

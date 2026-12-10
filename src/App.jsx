@@ -16,7 +16,8 @@ import VerifyEmail from "./Pages/Auth/VerifyEmail";
 import PostLogin from "./Pages/Auth/PostLogin";
 import AccountStatusPage from "./Pages/Auth/AccountStatusPage";
 import NoAccessPage from "./Pages/Auth/NoAccessPage";
-import { AUTH_EXPIRED_EVENT, TOKEN_REFRESHED_EVENT, TOKEN_KEY } from "./Services/apiClient";
+import { AUTH_EXPIRED_EVENT, TOKEN_REFRESHED_EVENT } from "./Services/apiClient";
+import { clearClientStorage } from "./Services/session";
 
 // State
 import { AuthenticateState } from "./State/Auth";
@@ -68,7 +69,7 @@ const App = () => {
   // A refreshed access token is mirrored into app state.
   useEffect(() => {
     const onExpired = () => {
-      localStorage.removeItem(TOKEN_KEY);
+      clearClientStorage();
       if (!window.location.pathname.startsWith("/auth/")) {
         window.location.replace("/auth/signin");
       }
@@ -99,7 +100,7 @@ const App = () => {
 
       if (!response.ok) {
         if (response.status === 401) {
-          localStorage.removeItem("token");
+          clearClientStorage();
           setAuthState({ token: null, isLogedIn: false });
         } else if (response.status === 403) {
           setUserRole("");
