@@ -107,11 +107,13 @@ function PurlinRuns({ projectId }) {
                       <div className="eng-row-title">{client || building || "Approved QRF"}</div>
                       <div className="eng-row-meta">{building && client ? `${building} · ` : ""}Approved v{qrf.approvedVersion.version ?? qrf.version ?? 1} · {qrf.process_id}</div>
                     </div>
-                    <StatusChip status="approved" />
-                    <button type="button" className="dx-btn dx-btn-ghost dx-btn-sm" onClick={() => navigate(`/projects/${projectId}/qrf/${qrf.process_id}`)}>View QRF</button>
-                    <button type="button" className={`dx-btn dx-btn-sm ${selectedQrf?.process_id === qrf.process_id ? "dx-btn-primary" : "dx-btn-ghost"}`} onClick={() => setSelectedQrfId(qrf.process_id)}>
-                      {selectedQrf?.process_id === qrf.process_id ? "Selected for design" : "Use for design"}
-                    </button>
+                    <div className="eng-qrf-actions">
+                      <StatusChip status="approved" />
+                      <button type="button" className="dx-btn dx-btn-ghost dx-btn-sm" onClick={() => navigate(`/projects/${projectId}/qrf/${qrf.process_id}`)}>View QRF</button>
+                      <button type="button" className={`dx-btn dx-btn-sm ${selectedQrf?.process_id === qrf.process_id ? "dx-btn-primary" : "dx-btn-ghost"}`} onClick={() => setSelectedQrfId(qrf.process_id)}>
+                        Select for design
+                      </button>
+                    </div>
                   </div>
                 </div>
               );
