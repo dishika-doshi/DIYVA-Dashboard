@@ -44,11 +44,15 @@ const fmt = (v) => {
 /* ---------------- images ---------------- */
 
 // A string that points at an image (Google Static Maps or a plain image file). These are embedded, never printed.
-// Inline pictures (data:image/svg+xml, data:image/png...) count too: the API sends e.g. the wind-direction icon that way.
-const DATA_IMAGE = /^data:image\/(svg\+xml|png|jpe?g|gif|webp)[;,]/i;
 const isImageUrl = (v) =>
-  typeof v === "string" && (DATA_IMAGE.test(v)
-    || (/^https?:\/\//i.test(v) && /staticmap|maps\.googleapis\.com|\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(v)));
+  typeof v === "string" && /^https?:\/\//i.test(v) && /staticmap|maps\.googleapis\.com|\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(v);
+// The API also sends small inline icons (e.g. the wind-direction SVG as a data: link). They are not evidence
+// pictures and must never be printed as text, so they are removed from the data before the PDF is built.
+const INLINE_IMAGE = /^data:image\//i;
+const withoutInlineImages = (d) =>
+  Array.isArray(d) ? d.map(withoutInlineImages)
+  : isObj(d) ? Object.fromEntries(Object.entries(d).filter(([, v]) => !(typeof v === "string" && INLINE_IMAGE.test(v))).map(([k, v]) => [k, withoutInlineImages(v)]))
+  : d;
 const isMetaKey = (k) => /content_?type|mime/i.test(k);
 
 const collectImageUrls = (data, out = new Set()) => {
@@ -102,27 +106,23 @@ function loadBrowserImage(url, overlay) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), 15000);
     const img = new Image();
-    const inline = DATA_IMAGE.test(url);
-    if (!inline) img.crossOrigin = "anonymous";
+    img.crossOrigin = "anonymous";
     img.onload = () => {
       clearTimeout(timer);
       try {
         const canvas = document.createElement("canvas");
-        // SVG icons are vector: rasterise them at 3x so they stay sharp in the PDF.
-        const k = /^data:image\/svg/i.test(url) ? 3 : 1;
-        const nw = (img.naturalWidth || 200) * k;
-        const nh = (img.naturalHeight || 200) * k;
+        const nw = img.naturalWidth;
+        const nh = img.naturalHeight;
         canvas.width = nw; canvas.height = nh;
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, nw, nh);
         drawEvidenceOverlay(ctx, canvas.width, canvas.height, overlay);
-        resolve({ data: canvas.toDataURL("image/jpeg", 0.92), fmt: "JPEG", ratio: nw / nh });
+        resolve({ data: canvas.toDataURL("image/jpeg", 0.88), fmt: "JPEG", ratio: nw / nh });
       } catch { resolve(null); }
     };
     img.onerror = () => { clearTimeout(timer); resolve(null); };
     // API-hosted images need the Bearer token: fetch them as blobs first (same-origin, so the canvas stays clean).
-    if (inline) { img.src = url; return; }
     loadEvidenceImage(url).then((src) => { img.src = src; }, () => { clearTimeout(timer); resolve(null); });
   });
 }
@@ -241,13 +241,13 @@ export async function downloadWindPdf({ result, inputs = [], location = "", runI
   const RUNNING_TOP = 22;
   let y = M;
 
-  const { body, meta } = splitPayload(result);
+  const { body, meta } = splitPayload(withoutInlineImages(result));
   const sources = { result: body };
 
   // Fetch every referenced image up front so rendering below stays synchronous.
   const images = new Map();
-  const { specs: overlays, notes: overlayNotes } = evidenceOverlays(result);
-  await Promise.all([...collectImageUrls(result)].map(async (u) => images.set(u, await loadImage(u, overlays.get(u)))));
+  const { specs: overlays, notes: overlayNotes } = evidenceOverlays(withoutInlineImages(result));
+  await Promise.all([...collectImageUrls(withoutInlineImages(result))].map(async (u) => images.set(u, await loadImage(u, overlays.get(u)))));
   const logo = await loadLogo();
 
   const setText = (size, bold = false, color = INK) => {
