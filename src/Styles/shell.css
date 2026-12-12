@@ -448,6 +448,16 @@ html.dark .logo-dark-theme { display: block !important; }
 .wx-photo-btn img { display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: cover; }
 .wx-photo-zoom { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgba(0, 0, 0, .55); color: #fff; opacity: 0; transition: opacity .15s; }
 .wx-photo-btn:hover .wx-photo-zoom, .wx-photo-btn:focus-visible .wx-photo-zoom { opacity: 1; }
+.wx-photo-btn, .wx-lightbox-frame { position: relative; }
+.wx-photo figcaption.wx-photo-warn { color: #b45309; font-weight: 500; }
+.wx-ov-badge { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 10px; background: rgba(16, 22, 20, .78); color: #fff; font-size: 12.5px; font-weight: 600; pointer-events: none; }
+.wx-ov-compass { position: absolute; top: 8px; right: 8px; width: 52px; height: 52px; pointer-events: none; }
+.wx-ov-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .6)); }
+.wx-ov-pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #fff; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); pointer-events: none; }
+.wx-ov-pin--s { background: #10b981; }
+.wx-ov-pin--e { background: #f59e0b; }
+.wx-lightbox-frame { display: inline-block; cursor: default; }
+.wx-lightbox-frame img { display: block; }
 .wx-photo-fail { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; aspect-ratio: 1 / 1; border: 1px dashed var(--line-strong); border-radius: 12px; color: var(--text-3); font-size: 12.5px; background: var(--surface-2); }
 .wx-lightbox { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: rgba(8, 14, 12, .86); cursor: zoom-out; }
 .wx-lightbox img { max-width: min(92vw, 900px); max-height: 90vh; border-radius: 12px; cursor: default; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }

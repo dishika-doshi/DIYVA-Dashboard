@@ -10,6 +10,8 @@ import {
 } from "../../Services/windApi";
 import { NUMBER_FIELDS } from "../../Services/windFields";
 import { fmtDate } from "./Bits";
+import { CompassRose, CorridorMarkers, DirectionBadge } from "./EvidenceOverlay";
+import { describeCorridor, extractCorridor, projectCorridor } from "../../Utils/evidenceGeo";
 
 /* ---------------- helpers ---------------- */
 
@@ -131,17 +133,24 @@ function overviewTileFallback(overviewUrl, tiles) {
   }
 }
 
-/** A real picture for an image link. Click to enlarge; falls back to a message when the link cannot be loaded. */
-function Photo({ url: rawUrl, fallbackUrl, caption }) {
+/**
+ * A real picture for an image link. Click to enlarge; falls back to a message when the link cannot be loaded.
+ * `geo` ({ wind, windLabel, corridor, info }) adds the direction badge and S -> E corridor to the picture;
+ * `compass` adds the north-up compass.
+ */
+function Photo({ url: rawUrl, fallbackUrl, caption, geo, compass = false }) {
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
   const [big, setBig] = useState(false);
   const [sourceIndex, setSourceIndex] = useState(0);
+  const sources = useMemo(
+    () => [rawUrl, fallbackUrl].filter((source, i, all) => source && all.indexOf(source) === i),
+    [rawUrl, fallbackUrl],
+  );
   useEffect(() => {
     let alive = true;
     setFailed(false);
     setUrl("");
-    const sources = [rawUrl, fallbackUrl].filter((source, i, all) => source && all.indexOf(source) === i);
     if (sourceIndex >= sources.length) {
       setFailed(true);
       return () => { alive = false; };
@@ -151,13 +160,23 @@ function Photo({ url: rawUrl, fallbackUrl, caption }) {
       () => alive && setSourceIndex((current) => current + 1),
     );
     return () => { alive = false; };
-  }, [rawUrl, fallbackUrl, sourceIndex]);
+  }, [sources, sourceIndex]);
   useEffect(() => {
     if (!big) return undefined;
     const onKey = (e) => e.key === "Escape" && setBig(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [big]);
+  // Pins are placed against the image that actually loaded (the overview, or its fallback map).
+  const pins = useMemo(() => (geo?.corridor ? projectCorridor(sources[sourceIndex], geo.corridor) : null), [geo, sources, sourceIndex]);
+  const info = geo?.info;
+  const overlay = (
+    <>
+      {geo && <DirectionBadge wind={info?.wind} windLabel={info?.windLabel} />}
+      {compass && <CompassRose />}
+      {geo && <CorridorMarkers pos={pins} />}
+    </>
+  );
   return (
     <figure className="wx-photo">
       {failed ? (
@@ -167,14 +186,24 @@ function Photo({ url: rawUrl, fallbackUrl, caption }) {
       ) : (
         <button type="button" className="wx-photo-btn" onClick={() => setBig(true)} aria-label={`Enlarge: ${caption}`}>
           <img src={url} alt={caption} loading="lazy" onError={() => setSourceIndex((current) => current + 1)} />
+          {overlay}
           <span className="wx-photo-zoom"><ZoomIn size={15} /></span>
         </button>
       )}
       <figcaption>{caption}</figcaption>
+      {info?.bearingLabel && (
+        <figcaption className={info.mismatch ? "wx-photo-warn" : undefined}>
+          Start &rarr; end runs toward {info.bearingLabel} ({Math.round(info.bearing)}&deg;); north is up.
+          {info.mismatch && ` This differs from the ${Math.round(info.wind)}\u00B0 (${info.windLabel}) wind direction - check the corridor coordinates.`}
+        </figcaption>
+      )}
       {big && (
         <div className="wx-lightbox" role="dialog" aria-label={caption} onClick={() => setBig(false)}>
           <button type="button" className="wx-lightbox-x" aria-label="Close" onClick={() => setBig(false)}><X size={20} /></button>
-          <img src={url} alt={caption} onClick={(e) => e.stopPropagation()} />
+          <div className="wx-lightbox-frame" onClick={(e) => e.stopPropagation()}>
+            <img src={url} alt={caption} />
+            {overlay}
+          </div>
         </div>
       )}
     </figure>
@@ -191,6 +220,8 @@ function ProfileView({ prof, showEvidence = true }) {
   const cls = isObj(prof.classifications) ? prof.classifications : null;
   const clsRows = Array.isArray(cls?.classifications) ? cls.classifications : [];
   const oc = isObj(cls?.overview_classification) ? cls.overview_classification : null;
+  const corridor = useMemo(() => extractCorridor(prof, overview), [prof, overview]);
+  const geo = useMemo(() => ({ corridor, info: describeCorridor(corridor, prof.wind_direction_deg) }), [corridor, prof.wind_direction_deg]);
   const ocSegs = Array.isArray(oc?.segments) ? oc.segments : [];
   return (
     <div className="wx-stack">
@@ -229,9 +260,9 @@ function ProfileView({ prof, showEvidence = true }) {
         <div>
           <h4 className="wx-sub">Satellite evidence</h4>
           <div className="wx-photos">
-            {overview && <Photo key={overview} url={overview} fallbackUrl={overviewTileFallback(overview, tiles)} caption="Evidence overview (S = start, E = end of the analysed corridor)" />}
+            {overview && <Photo key={overview} url={overview} fallbackUrl={overviewTileFallback(overview, tiles)} geo={geo} compass caption="Evidence overview (S = start, E = end of the analysed corridor)" />}
             {tiles.map((t, i) => (
-              <Photo key={`${t.url}-${i}`} url={t.url} caption={`Tile at ${show(t.distance_m)} m`} />
+              <Photo key={`${t.url}-${i}`} url={t.url} compass caption={`Tile at ${show(t.distance_m)} m`} />
             ))}
           </div>
         </div>

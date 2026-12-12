@@ -9,6 +9,8 @@ import { loadEvidenceImage } from "../Services/windApi";
 //  - identical blocks that the API repeats are printed once
 //  - running header + footer with page numbers on every page
 import logoUrl from "../assets/brand/wordmark-dark.png";
+import { drawEvidenceOverlay } from "./evidenceCanvas";
+import { describeCorridor, extractCorridor, projectCorridor } from "./evidenceGeo";
 
 const BRAND = [11, 74, 76];
 const INK = [17, 35, 31];
@@ -92,7 +94,8 @@ const childrenOf = (data) => (Array.isArray(data) ? data : isObj(data) ? Object.
 
 // Loads through an <img> (no fetch), draws it on a white canvas and returns a JPEG data URL, or null when it
 // cannot be loaded (blocked by CORS, 4xx from the map provider, offline...).
-function loadBrowserImage(url) {
+// `overlay` (optional) is drawn onto the picture: compass, and for corridor overviews the direction badge and S -> E line.
+function loadBrowserImage(url, overlay) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), 15000);
     const img = new Image();
@@ -105,6 +108,7 @@ function loadBrowserImage(url) {
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0);
+        drawEvidenceOverlay(ctx, canvas.width, canvas.height, overlay);
         resolve({ data: canvas.toDataURL("image/jpeg", 0.88), fmt: "JPEG", ratio: img.naturalWidth / img.naturalHeight });
       } catch { resolve(null); }
     };
@@ -129,6 +133,42 @@ async function loadLogo() {
   } catch {
     return null;
   }
+}
+
+/* ---------------- evidence overlays ---------------- */
+
+const findAll = (data, key, out = []) => {
+  if (Array.isArray(data)) data.forEach((v) => findAll(v, key, out));
+  else if (isObj(data)) {
+    Object.entries(data).forEach(([k, v]) => {
+      if (k.toLowerCase() === key && Array.isArray(v)) out.push(...v.filter(isObj));
+      else findAll(v, key, out);
+    });
+  }
+  return out;
+};
+
+// For every terrain profile: the overview picture gets badge + S -> E line + compass, its tiles get the compass.
+// Returns Map(url -> overlay spec) and Map(url -> extra caption line about the corridor direction).
+function evidenceOverlays(result) {
+  const specs = new Map();
+  const notes = new Map();
+  findAll(result, "terrain_profiles").forEach((prof) => {
+    const ev = isObj(prof.evidence) ? prof.evidence : {};
+    const overview = isObj(ev.overview) ? ev.overview.url : typeof ev.overview === "string" ? ev.overview : null;
+    (Array.isArray(ev.tiles) ? ev.tiles : []).forEach((t) => { if (t?.url) specs.set(t.url, { compass: true }); });
+    if (!overview) return;
+    const corridor = extractCorridor(prof, overview);
+    const info = describeCorridor(corridor, prof.wind_direction_deg);
+    specs.set(overview, {
+      compass: true, badge: true, wind: info.wind, pins: corridor ? projectCorridor(overview, corridor) : null,
+    });
+    if (info.bearingLabel) {
+      notes.set(overview, `Start -> end runs toward ${info.bearingLabel} (${Math.round(info.bearing)} deg); north is up.${
+        info.mismatch ? ` This differs from the ${Math.round(info.wind)} deg (${info.windLabel}) wind direction - check the corridor coordinates.` : ""}`);
+    }
+  });
+  return { specs, notes };
 }
 
 /* ---------------- data helpers ---------------- */
@@ -197,7 +237,8 @@ export async function downloadWindPdf({ result, inputs = [], location = "", runI
 
   // Fetch every referenced image up front so rendering below stays synchronous.
   const images = new Map();
-  await Promise.all([...collectImageUrls(result)].map(async (u) => images.set(u, await loadImage(u))));
+  const { specs: overlays, notes: overlayNotes } = evidenceOverlays(result);
+  await Promise.all([...collectImageUrls(result)].map(async (u) => images.set(u, await loadImage(u, overlays.get(u)))));
   const logo = await loadLogo();
 
   const setText = (size, bold = false, color = INK) => {
@@ -416,15 +457,16 @@ export async function downloadWindPdf({ result, inputs = [], location = "", runI
       const img = images.get(it.url);
       const h = img ? Math.min(cw / img.ratio, maxH) : Math.min(16, maxH);
       const w = img ? h * img.ratio : cw;
-      return { ...it, img, h, w, cap: wrap(clean(it.caption), cw, 8, true) };
+      const note = overlayNotes.get(it.url);
+      return { ...it, img, h, w, cap: wrap(clean(it.caption), cw, 8, true), note: note ? wrap(clean(note), cw, 7.5) : [] };
     });
-    const heightOf = (pair) => Math.max(...pair.map((c) => c.cap.length * 3.7 + 2 + c.h)) + 6;
+    const heightOf = (pair) => Math.max(...pair.map((c) => c.cap.length * 3.7 + 2 + c.h + (c.note.length ? c.note.length * 3.4 + 2 : 0))) + 6;
     for (let i = 0; i < items.length; i += 2) {
       let pair = layout(items.slice(i, i + 2), 82);
       let rowH = heightOf(pair);
       if (y + rowH > BOTTOM) {
         // squeeze the row into the space left on this page if that still leaves a readable image, else start a new page
-        const room = BOTTOM - y - (Math.max(...pair.map((c) => c.cap.length)) * 3.7 + 8);
+        const room = BOTTOM - y - (Math.max(...pair.map((c) => c.cap.length * 3.7 + c.note.length * 3.4)) + 8);
         if (room >= 50) { pair = layout(items.slice(i, i + 2), room); rowH = heightOf(pair); } else { newPage(); }
       }
       pair.forEach((c, j) => {
@@ -438,6 +480,11 @@ export async function downloadWindPdf({ result, inputs = [], location = "", runI
           pdf.setFillColor(...TINT); pdf.setDrawColor(...LINE); pdf.setLineWidth(0.2);
           pdf.rect(x, iy, cw, c.h, "FD");
           put("Image could not be loaded", x + 3, iy + c.h / 2 + 1, { size: 8.5, color: MUTED });
+        }
+        if (c.note.length) {
+          const warn = /differs from/.test(overlayNotes.get(c.url) || "");
+          setText(7.5, false, warn ? [180, 83, 9] : MUTED);
+          pdf.text(c.note, x, iy + c.h + 4);
         }
       });
       y += rowH;
