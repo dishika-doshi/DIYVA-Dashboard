@@ -44,8 +44,11 @@ const fmt = (v) => {
 /* ---------------- images ---------------- */
 
 // A string that points at an image (Google Static Maps or a plain image file). These are embedded, never printed.
+// Inline pictures (data:image/svg+xml, data:image/png...) count too: the API sends e.g. the wind-direction icon that way.
+const DATA_IMAGE = /^data:image\/(svg\+xml|png|jpe?g|gif|webp)[;,]/i;
 const isImageUrl = (v) =>
-  typeof v === "string" && /^https?:\/\//i.test(v) && /staticmap|maps\.googleapis\.com|\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(v);
+  typeof v === "string" && (DATA_IMAGE.test(v)
+    || (/^https?:\/\//i.test(v) && /staticmap|maps\.googleapis\.com|\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(v)));
 const isMetaKey = (k) => /content_?type|mime/i.test(k);
 
 const collectImageUrls = (data, out = new Set()) => {
@@ -99,21 +102,27 @@ function loadBrowserImage(url, overlay) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), 15000);
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    const inline = DATA_IMAGE.test(url);
+    if (!inline) img.crossOrigin = "anonymous";
     img.onload = () => {
       clearTimeout(timer);
       try {
         const canvas = document.createElement("canvas");
-        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+        // SVG icons are vector: rasterise them at 3x so they stay sharp in the PDF.
+        const k = /^data:image\/svg/i.test(url) ? 3 : 1;
+        const nw = (img.naturalWidth || 200) * k;
+        const nh = (img.naturalHeight || 200) * k;
+        canvas.width = nw; canvas.height = nh;
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0);
+        ctx.drawImage(img, 0, 0, nw, nh);
         drawEvidenceOverlay(ctx, canvas.width, canvas.height, overlay);
-        resolve({ data: canvas.toDataURL("image/jpeg", 0.88), fmt: "JPEG", ratio: img.naturalWidth / img.naturalHeight });
+        resolve({ data: canvas.toDataURL("image/jpeg", 0.92), fmt: "JPEG", ratio: nw / nh });
       } catch { resolve(null); }
     };
     img.onerror = () => { clearTimeout(timer); resolve(null); };
     // API-hosted images need the Bearer token: fetch them as blobs first (same-origin, so the canvas stays clean).
+    if (inline) { img.src = url; return; }
     loadEvidenceImage(url).then((src) => { img.src = src; }, () => { clearTimeout(timer); resolve(null); });
   });
 }
