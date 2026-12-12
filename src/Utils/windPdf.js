@@ -10,7 +10,7 @@ import { loadEvidenceImage } from "../Services/windApi";
 //  - running header + footer with page numbers on every page
 import logoUrl from "../assets/brand/wordmark-dark.png";
 import { drawEvidenceOverlay } from "./evidenceCanvas";
-import { describeCorridor, extractCorridor, projectCorridor } from "./evidenceGeo";
+import { describeCorridor, extractCorridor, overviewFallbackUrl, projectCorridor } from "./evidenceGeo";
 
 const BRAND = [11, 74, 76];
 const INK = [17, 35, 31];
@@ -99,32 +99,46 @@ const ownsGallery = (data, imgs) =>
 
 const childrenOf = (data) => (Array.isArray(data) ? data : isObj(data) ? Object.values(data) : []).filter((v) => !isScalar(v));
 
-// Loads through an <img> (no fetch), draws it on a white canvas and returns a JPEG data URL, or null when it
-// cannot be loaded (blocked by CORS, 4xx from the map provider, offline...).
-// `overlay` (optional) is drawn onto the picture: compass, and for corridor overviews the direction badge and S -> E line.
-function loadBrowserImage(url, overlay) {
+// Decodes a usable image URL (blob: or http) on a white canvas, draws the overlay and returns a JPEG data URL,
+// or null when it cannot be decoded or the canvas is blocked (cross-origin image without CORS).
+function decodeToJpeg(src, overlay) {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(null), 15000);
+    const timer = setTimeout(() => resolve(null), 20000);
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
       clearTimeout(timer);
       try {
         const canvas = document.createElement("canvas");
-        const nw = img.naturalWidth;
-        const nh = img.naturalHeight;
-        canvas.width = nw; canvas.height = nh;
+        canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
         const ctx = canvas.getContext("2d");
         ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, nw, nh);
+        ctx.drawImage(img, 0, 0);
         drawEvidenceOverlay(ctx, canvas.width, canvas.height, overlay);
-        resolve({ data: canvas.toDataURL("image/jpeg", 0.88), fmt: "JPEG", ratio: nw / nh });
-      } catch { resolve(null); }
+        resolve({ data: canvas.toDataURL("image/jpeg", 0.88), fmt: "JPEG", ratio: img.naturalWidth / img.naturalHeight });
+      } catch (e) { console.warn("[wind pdf] image could not be drawn:", e?.message); resolve(null); }
     };
     img.onerror = () => { clearTimeout(timer); resolve(null); };
-    // API-hosted images need the Bearer token: fetch them as blobs first (same-origin, so the canvas stays clean).
-    loadEvidenceImage(url).then((src) => { img.src = src; }, () => { clearTimeout(timer); resolve(null); });
+    img.src = src;
   });
+}
+
+// Fetches an evidence image like the page does (API-hosted images need the Bearer token, so they come in as blobs),
+// retrying once, and falls back to `spec.fallbackUrl` (backend tile centred on the corridor) when the first source fails.
+// `spec` (optional): compass for every picture; for corridor overviews also the direction badge and the S -> E line.
+async function loadBrowserImage(url, spec) {
+  const sources = [url, spec?.fallbackUrl].filter((u, i, all) => u && all.indexOf(u) === i);
+  for (const src of sources) {
+    let usable = null;
+    for (let attempt = 0; attempt < 2 && !usable; attempt += 1) {
+      try { usable = await loadEvidenceImage(src); } catch (e) { console.warn("[wind pdf] image fetch failed:", src, e?.message); }
+    }
+    if (!usable) continue;
+    const overlay = spec ? { compass: spec.compass, badge: spec.badge, wind: spec.wind, pins: spec.corridor ? projectCorridor(src, spec.corridor) : null } : undefined;
+    const out = await decodeToJpeg(usable, overlay);
+    if (out) return out;
+  }
+  return null;
 }
 
 async function loadLogo() {
@@ -165,13 +179,12 @@ function evidenceOverlays(result) {
   findAll(result, "terrain_profiles").forEach((prof) => {
     const ev = isObj(prof.evidence) ? prof.evidence : {};
     const overview = isObj(ev.overview) ? ev.overview.url : typeof ev.overview === "string" ? ev.overview : null;
-    (Array.isArray(ev.tiles) ? ev.tiles : []).forEach((t) => { if (t?.url) specs.set(t.url, { compass: true }); });
+    const tiles = Array.isArray(ev.tiles) ? ev.tiles : [];
+    tiles.forEach((t) => { if (t?.url) specs.set(t.url, { compass: true }); });
     if (!overview) return;
     const corridor = extractCorridor(prof, overview);
     const info = describeCorridor(corridor, prof.wind_direction_deg);
-    specs.set(overview, {
-      compass: true, badge: true, wind: info.wind, pins: corridor ? projectCorridor(overview, corridor) : null,
-    });
+    specs.set(overview, { compass: true, badge: true, wind: info.wind, corridor, fallbackUrl: overviewFallbackUrl(overview, tiles[0]?.url) });
     if (info.bearingLabel) {
       notes.set(overview, `Start -> end runs toward ${info.bearingLabel} (${Math.round(info.bearing)} deg); north is up.${
         info.mismatch ? ` This differs from the ${Math.round(info.wind)} deg (${info.windLabel}) wind direction - check the corridor coordinates.` : ""}`);
@@ -247,7 +260,14 @@ export async function downloadWindPdf({ result, inputs = [], location = "", runI
   // Fetch every referenced image up front so rendering below stays synchronous.
   const images = new Map();
   const { specs: overlays, notes: overlayNotes } = evidenceOverlays(withoutInlineImages(result));
-  await Promise.all([...collectImageUrls(withoutInlineImages(result))].map(async (u) => images.set(u, await loadImage(u, overlays.get(u)))));
+  // A few at a time: the backend fetches every tile from the map provider, and eight at once can time out.
+  const queue = [...collectImageUrls(withoutInlineImages(result))];
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    while (queue.length) {
+      const u = queue.shift();
+      images.set(u, await loadImage(u, overlays.get(u)));
+    }
+  }));
   const logo = await loadLogo();
 
   const setText = (size, bold = false, color = INK) => {

@@ -198,3 +198,24 @@ export function projectCorridor(imageUrl, corridor) {
 
 const clamp = (v) => Math.max(5, Math.min(95, v));
 const clampPair = (s, e) => ({ start: { x: clamp(s.x), y: clamp(s.y) }, end: { x: clamp(e.x), y: clamp(e.y) } });
+
+/**
+ * The backend tile endpoint re-centred on the corridor: used when the Google overview itself cannot be read
+ * (e.g. blocked for canvas use). Same rule as the on-screen fallback: centre of the `visible` points, zoom 10, 640x640.
+ */
+export function overviewFallbackUrl(overviewUrl, tileUrl) {
+  if (!tileUrl) return undefined;
+  try {
+    const fallback = new URL(tileUrl);
+    const visible = pointList(new URL(overviewUrl).searchParams.get("visible"));
+    if (visible.length >= 2) {
+      fallback.searchParams.set("lat", String((visible[0].lat + visible[1].lat) / 2));
+      fallback.searchParams.set("lng", String((visible[0].lng + visible[1].lng) / 2));
+      fallback.searchParams.set("zoom", "10");
+      fallback.searchParams.set("size", "640x640");
+    }
+    return fallback.href;
+  } catch {
+    return tileUrl;
+  }
+}
