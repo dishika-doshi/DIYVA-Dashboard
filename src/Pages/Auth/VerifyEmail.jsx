@@ -1,432 +1,198 @@
-// Sign-up, step 2 — opened from the link in the DIYPREFAB email (/verify-email#token=...).
-//   Click Verify email -> Link still valid?
-//       Yes                 -> Choose a password -> Create account -> Password accepted?
-//                                  No  -> stay on Choose a password (with the reason)
-//                                  Yes -> Account created -> Sign in
-//       Expired or used     -> Resend email or change address (back to Check your inbox)
-//
-// Backend: POST /v1/registrations/verify, /v1/registrations/complete and
-// /v1/registrations/resend (wrapped in Services/authApi.js).
-import React, { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  Lock,
-  MailCheck,
-  RefreshCw,
-  TimerOff,
-  UserRound,
-} from "lucide-react";
+// Sign-up, steps 2 and 3 (/verify-email).
+//   sent   -> "Check your email": waiting for the link, resend, or paste the link / code
+//   ready  -> opened from the email link (#token=... or ?token=...)
+//   setup  -> email verified: name and password
+// Finishing sends the person to sign in with their email filled in.
+import { useEffect, useState } from "react";
+import { motion } from "framer-motion";
+import { ArrowRight, CheckCircle2, KeyRound, Lock, Mail, MailCheck } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
+import { completeRegistration, resendVerification, verifyEmail } from "../../Services/authApi";
+import { extractToken } from "../../Services/organizationAccess";
 import {
-  completeRegistration,
-  resendRegistrationVerification,
-  verifyRegistrationEmail,
-} from "../../Services/authApi";
-import {
-  AuthAlert,
-  AuthField,
-  FieldMessage,
-  FormHeader,
-  GhostButton,
-  PasswordMeter,
-  PrimaryButton,
+  AuthAlert, AuthCheckbox, AuthField, FormHeader, IconBadge, PasswordMeter, PasswordToggle, PrimaryButton, SignupStepper,
 } from "../../Components/Auth/AuthUI";
-import { EASE, fadeUp } from "../../Components/Auth/authMotion";
+import { fadeUp, staggerContainer } from "../../Components/Auth/authMotion";
+import { EMAIL_RE, MIN_PASSWORD, SIGNUP_EMAIL_KEY, isDeadToken, takeTokenFromUrl } from "../../Components/Auth/authRules";
 
-const SIGNUP_EMAIL_KEY = "signupEmail"; // same key Signup.jsx writes
-const MIN_PASSWORD = 8;
-const EMAIL_RE = /^\S+@\S+\.\S+$/;
-
-const viewVariants = {
-  hidden: { opacity: 0, y: 14 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE, staggerChildren: 0.06 } },
-  exit: { opacity: 0, y: -10, transition: { duration: 0.15 } },
-};
-
-function readTokenFromHash() {
-  const hash = window.location.hash || "";
-  const fragment = hash.startsWith("#") ? hash.slice(1) : hash;
-  return new URLSearchParams(fragment).get("token") || "";
-}
-
-function readSavedEmail() {
-  try {
-    return sessionStorage.getItem(SIGNUP_EMAIL_KEY) || "";
-  } catch {
-    return "";
-  }
-}
-
-// FastAPI validation errors arrive as an array in `detail`; turn them into one sentence.
-function friendlyMessage(err, fallback) {
-  const detail = err?.data?.detail;
-  if (Array.isArray(detail) && detail.length) {
-    return detail.map((d) => d?.msg).filter(Boolean).join(" ") || fallback;
-  }
-  return err?.message || fallback;
-}
-
-// 4xx that mean "this token is no longer usable" (as opposed to a fixable form error).
-const isDeadToken = (err) => [401, 403, 404, 410].includes(err?.status);
-const isNetworkError = (err) => !err?.status;
+const RESEND_SECONDS = 60;
+const linkClass = "tw-font-semibold tw-text-[#0072ff] hover:tw-underline disabled:tw-cursor-not-allowed disabled:tw-text-slate-400 disabled:tw-no-underline";
 
 const VerifyEmail = () => {
   const navigate = useNavigate();
-  const [emailToken] = useState(readTokenFromHash);
-
-  // ready -> verifying -> setup -> created   |   expired
-  const [stage, setStage] = useState(emailToken ? "ready" : "expired");
+  const [linkToken, setLinkToken] = useState(takeTokenFromUrl);
+  const [stage, setStage] = useState(linkToken ? "ready" : "sent");
+  const [knownEmail] = useState(() => sessionStorage.getItem(SIGNUP_EMAIL_KEY) || "");
+  const [email, setEmail] = useState(knownEmail);
+  const [code, setCode] = useState("");
   const [setupToken, setSetupToken] = useState("");
-  const [error, setError] = useState(
-    emailToken ? "" : "This link is missing its token, so it can't be used."
-  );
-
-  // Choose a password
-  const [displayName, setDisplayName] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [showPw, setShowPw] = useState(false);
-  const [touched, setTouched] = useState({});
-  const [submitting, setSubmitting] = useState(false);
-
-  // Resend / change address
-  const [resendEmail, setResendEmail] = useState(readSavedEmail);
+  const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
-  const [resendNotice, setResendNotice] = useState("");
-  const [resendError, setResendError] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [cooldown, setCooldown] = useState(knownEmail && !linkToken ? RESEND_SECONDS : 0);
 
-  /* ---------- Click Verify email ---------- */
-  const handleVerify = async () => {
+  const [form, setForm] = useState({ first: "", last: "", password: "", confirm: "", agreed: false });
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const set = (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setError(""); };
+
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
+
+  const verify = async (token) => {
     setError("");
-    setStage("verifying");
-
-    // The email token is single-use: take it out of the address bar straight away.
-    window.history.replaceState(
-      window.history.state,
-      document.title,
-      `${window.location.pathname}${window.location.search}`
-    );
-
+    setNotice("");
+    if (!token) { setError("Paste the link or code from the email."); return; }
+    setBusy(true);
     try {
-      const result = await verifyRegistrationEmail(emailToken);
-      setSetupToken(result.setup_token);
-      setStage("setup"); // Link still valid? -> Yes
+      setSetupToken((await verifyEmail(token)).setup_token);
+      setStage("setup");
     } catch (err) {
-      console.error("Email verification failed:", err);
-      if (isNetworkError(err)) {
-        // Server unreachable: the token wasn't consumed, so let them retry.
-        setError("We couldn't reach the server. Check your connection and try again.");
-        setStage("ready");
-        return;
-      }
-      // Link still valid? -> Expired or used
-      setError(friendlyMessage(err, "This link has expired or has already been used."));
-      setStage("expired");
-    }
-  };
-
-  /* ---------- Click Create account ---------- */
-  const nameError = touched.name && !displayName.trim() ? "Enter your name." : "";
-  const pwError =
-    touched.password && password.length < MIN_PASSWORD ? `Use at least ${MIN_PASSWORD} characters.` : "";
-  const confirmError = touched.confirm && confirm && confirm !== password ? "Passwords don't match." : "";
-  const confirmOk = confirm && confirm === password && password.length >= MIN_PASSWORD;
-
-  const handleCreate = async (e) => {
-    e.preventDefault();
-    setError("");
-    setTouched({ name: true, password: true, confirm: true });
-    if (!displayName.trim() || password.length < MIN_PASSWORD || confirm !== password) return;
-
-    setSubmitting(true);
-    try {
-      const result = await completeRegistration({
-        setup_token: setupToken,
-        password,
-        display_name: displayName,
-      });
-      // Swagger documents 202 { status: "accepted" } — Password accepted? -> Yes
-      if (result?.status !== "accepted") {
-        throw new Error(result?.message || "Your sign-up wasn't accepted. Please try again.");
-      }
-      setPassword("");
-      setConfirm("");
-      setSetupToken("");
-      try {
-        sessionStorage.removeItem(SIGNUP_EMAIL_KEY);
-      } catch {
-        /* ignore */
-      }
-      setStage("created");
-    } catch (err) {
-      console.error("Completing registration failed:", err);
-      if (isDeadToken(err)) {
-        // The setup session itself ran out — go back to resend / change address.
-        setSetupToken("");
-        setError("Your setup session has expired. Request a new verification email to continue.");
-        setStage("expired");
-      } else {
-        // Password accepted? -> No: stay here and say why.
-        setError(friendlyMessage(err, "We couldn't create your account. Please try again."));
-        setConfirm("");
-        setTouched((t) => ({ ...t, confirm: false }));
-      }
+      if (isDeadToken(err) || err.status === 422) {
+        setError("That link or code has expired or was already used. Request a new one below.");
+        setLinkToken("");
+        setStage("sent");
+      } else setError(err.message);
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   };
 
-  /* ---------- Resend email or change address ---------- */
-  const handleResend = async (e) => {
-    e.preventDefault();
-    setResendNotice("");
-    setResendError("");
-    const addr = resendEmail.trim();
-    if (!addr || !EMAIL_RE.test(addr)) {
-      setResendError("Enter a valid email address.");
-      return;
-    }
+  const resend = async () => {
+    setError("");
+    setNotice("");
+    if (!EMAIL_RE.test(email.trim())) { setError("Enter the email address you signed up with."); return; }
     setResending(true);
     try {
-      await resendRegistrationVerification(addr);
-      try {
-        sessionStorage.setItem(SIGNUP_EMAIL_KEY, addr);
-      } catch {
-        /* ignore */
-      }
-      setResendNotice(
-        "If this address has a pending sign-up, a new link is on its way. Check your inbox and spam folder."
-      );
+      await resendVerification(email);
+      sessionStorage.setItem(SIGNUP_EMAIL_KEY, email.trim());
+      setNotice("If this address has a pending sign-up, a new email is on its way.");
+      setCooldown(RESEND_SECONDS);
     } catch (err) {
-      setResendError(friendlyMessage(err, "We couldn't request a new email. Please try again."));
+      setError(err.message);
     } finally {
       setResending(false);
     }
   };
 
-  const eyeButton = (
-    <button
-      type="button"
-      onClick={() => setShowPw((s) => !s)}
-      aria-label={showPw ? "Hide password" : "Show password"}
-      className="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-md tw-text-slate-400 hover:tw-bg-slate-100 hover:tw-text-slate-700"
-    >
-      {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
-    </button>
-  );
+  const problems = {
+    first: form.first.trim() ? "" : "Enter your first name.",
+    last: form.last.trim() ? "" : "Enter your last name.",
+    password: form.password.length >= MIN_PASSWORD ? "" : `Use at least ${MIN_PASSWORD} characters.`,
+    confirm: form.confirm === form.password ? "" : "Passwords don't match.",
+    agreed: form.agreed ? "" : "Accept the terms to continue.",
+  };
+  const show = (key) => (submitted ? problems[key] : "");
 
-  const headings = {
-    ready: ["Verify your email", "One click to confirm this is your address."],
-    verifying: ["Verifying your email", "This only takes a moment."],
-    setup: ["Choose a password", "Your email is verified. Finish creating your account."],
-    created: ["Account created", "You're all set."],
-    expired: ["This link can't be used", undefined],
+  const finish = async (e) => {
+    e.preventDefault();
+    setSubmitted(true);
+    setError("");
+    if (Object.values(problems).some(Boolean)) return;
+    setBusy(true);
+    try {
+      await completeRegistration({ setupToken, password: form.password, displayName: `${form.first.trim()} ${form.last.trim()}` });
+      navigate("/auth/signin?notice=account-ready", { replace: true });
+    } catch (err) {
+      if (isDeadToken(err)) {
+        setSetupToken("");
+        setStage("sent");
+        setError("Your setup session expired. Request a new verification email to continue.");
+      } else setError(err.message);
+      setBusy(false);
+    }
   };
 
+  if (stage === "setup") {
+    return (
+      <motion.div key="setup" variants={staggerContainer} initial="hidden" animate="show">
+        <SignupStepper current={3} />
+        <FormHeader title="Complete your profile" subtitle="Tell us your name and choose a password to finish." />
+        <form onSubmit={finish} noValidate className="tw-space-y-4">
+          <AuthAlert tone="success" icon={CheckCircle2} message={knownEmail ? `Email verified — ${knownEmail}` : "Email verified"} />
+          <AuthAlert message={error} />
+          <motion.div variants={fadeUp} className="tw-grid tw-grid-cols-1 tw-gap-4 sm:tw-grid-cols-2">
+            <AuthField id="first" label="First name" autoComplete="given-name" autoFocus maxLength={120} value={form.first} onChange={set("first")} error={show("first")} required />
+            <AuthField id="last" label="Last name" autoComplete="family-name" maxLength={120} value={form.last} onChange={set("last")} error={show("last")} required />
+          </motion.div>
+          <motion.div variants={fadeUp}>
+            <AuthField
+              id="password" icon={Lock} type={showPassword ? "text" : "password"} label="Password" placeholder="At least 8 characters"
+              autoComplete="new-password" maxLength={1024} value={form.password} onChange={set("password")} error={show("password")} required
+              right={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+            />
+            <PasswordMeter password={form.password} />
+          </motion.div>
+          <motion.div variants={fadeUp}>
+            <AuthField
+              id="confirm" icon={Lock} type={showPassword ? "text" : "password"} label="Confirm password"
+              autoComplete="new-password" value={form.confirm} onChange={set("confirm")} error={show("confirm")} required
+            />
+          </motion.div>
+          <motion.div variants={fadeUp}>
+            <AuthCheckbox id="agreed" checked={form.agreed} onChange={() => setForm((f) => ({ ...f, agreed: !f.agreed }))}>
+              I agree to the Terms of Service and Privacy Policy
+            </AuthCheckbox>
+            {show("agreed") && <p className="tw-mt-1.5 tw-text-xs tw-font-medium tw-text-rose-600">{problems.agreed}</p>}
+          </motion.div>
+          <PrimaryButton type="submit" icon={ArrowRight} loading={busy} loadingText="Finishing…">Finish setup</PrimaryButton>
+        </form>
+      </motion.div>
+    );
+  }
+
+  if (stage === "ready") {
+    return (
+      <motion.div key="ready" variants={staggerContainer} initial="hidden" animate="show">
+        <SignupStepper current={2} />
+        <IconBadge icon={MailCheck} />
+        <FormHeader title="Verify your email" subtitle="Confirm that this is your address to continue." />
+        <div className="tw-space-y-4">
+          <AuthAlert message={error} />
+          <PrimaryButton type="button" icon={ArrowRight} loading={busy} loadingText="Verifying…" onClick={() => verify(linkToken)}>
+            Verify email
+          </PrimaryButton>
+        </div>
+      </motion.div>
+    );
+  }
+
   return (
-    <div>
-      <FormHeader title={headings[stage][0]} subtitle={headings[stage][1]} />
-
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={stage}
-          variants={viewVariants}
-          initial="hidden"
-          animate="show"
-          exit="exit"
-          className="tw-space-y-4"
-        >
-          {/* ---------- Click Verify email ---------- */}
-          {stage === "ready" && (
-            <>
-              <motion.div variants={fadeUp} className="tw-flex tw-justify-center">
-                <div className="tw-flex tw-h-14 tw-w-14 tw-items-center tw-justify-center tw-rounded-full tw-bg-blue-50 tw-text-[#0072ff]">
-                  <MailCheck size={26} />
-                </div>
-              </motion.div>
-              <motion.div variants={fadeUp}>
-                <AuthAlert message={error} />
-              </motion.div>
-              <motion.div variants={fadeUp}>
-                <PrimaryButton type="button" icon={ArrowRight} onClick={handleVerify}>
-                  Verify email
-                </PrimaryButton>
-              </motion.div>
-            </>
-          )}
-
-          {/* ---------- Verifying ---------- */}
-          {stage === "verifying" && (
-            <motion.div variants={fadeUp} className="tw-flex tw-justify-center tw-py-6">
-              <span className="tw-h-10 tw-w-10 tw-animate-spin tw-rounded-full tw-border-4 tw-border-blue-100 tw-border-t-[#0072ff]" />
-            </motion.div>
-          )}
-
-          {/* ---------- Choose a password -> Create account ---------- */}
-          {stage === "setup" && (
-            <form onSubmit={handleCreate} noValidate className="tw-space-y-4">
-              <motion.div variants={fadeUp}>
-                <AuthAlert message={error} />
-              </motion.div>
-
-              <motion.div variants={fadeUp}>
-                <AuthField
-                  id="displayName"
-                  icon={UserRound}
-                  name="display_name"
-                  label="Your name"
-                  autoComplete="name"
-                  autoFocus
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, name: true }))}
-                  error={nameError}
-                  required
-                />
-              </motion.div>
-
-              <motion.div variants={fadeUp}>
-                <AuthField
-                  id="password"
-                  icon={Lock}
-                  name="password"
-                  type={showPw ? "text" : "password"}
-                  label="Password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (error) setError("");
-                  }}
-                  onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-                  error={pwError}
-                  right={eyeButton}
-                  required
-                />
-                <PasswordMeter password={password} />
-              </motion.div>
-
-              <motion.div variants={fadeUp}>
-                <AuthField
-                  id="confirmPassword"
-                  icon={Lock}
-                  name="confirm_password"
-                  type={showPw ? "text" : "password"}
-                  label="Confirm password"
-                  autoComplete="new-password"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  onBlur={() => setTouched((t) => ({ ...t, confirm: true }))}
-                  error={confirmError}
-                  required
-                />
-                <FieldMessage tone="success">{confirmOk ? "Passwords match." : null}</FieldMessage>
-              </motion.div>
-
-              <motion.div variants={fadeUp}>
-                <PrimaryButton type="submit" loading={submitting} loadingText="Creating…">
-                  Create account
-                </PrimaryButton>
-              </motion.div>
-            </form>
-          )}
-
-          {/* ---------- Account created -> Sign in ---------- */}
-          {stage === "created" && (
-            <>
-              <motion.div variants={fadeUp} className="tw-flex tw-flex-col tw-items-center tw-text-center">
-                <motion.div
-                  initial={{ scale: 0.5, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 18, delay: 0.1 }}
-                  className="tw-mb-3 tw-flex tw-h-16 tw-w-16 tw-items-center tw-justify-center tw-rounded-full tw-bg-emerald-50 tw-text-emerald-500"
-                >
-                  <CheckCircle2 size={32} />
-                </motion.div>
-                <p className="tw-text-sm tw-leading-relaxed tw-text-slate-600">
-                  Your DIYPREFAB account has been created. Sign in with your email and password.
-                </p>
-                <p className="tw-mt-2 tw-text-xs tw-text-slate-400">
-                  If sign-in doesn't work straight away, wait a few seconds and try again.
-                </p>
-              </motion.div>
-              <motion.div variants={fadeUp}>
-                <PrimaryButton type="button" icon={ArrowRight} onClick={() => navigate("/auth/signin")}>
-                  Sign in
-                </PrimaryButton>
-              </motion.div>
-            </>
-          )}
-
-          {/* ---------- Expired or used -> Resend email or change address ---------- */}
-          {stage === "expired" && (
-            <>
-              <motion.div variants={fadeUp} className="tw-flex tw-justify-center">
-                <div className="tw-flex tw-h-14 tw-w-14 tw-items-center tw-justify-center tw-rounded-full tw-bg-amber-50 tw-text-amber-500">
-                  <TimerOff size={26} />
-                </div>
-              </motion.div>
-
-              <motion.div variants={fadeUp}>
-                <AuthAlert message={error} />
-              </motion.div>
-
-              <motion.p variants={fadeUp} className="tw-text-center tw-text-sm tw-text-slate-500">
-                Links expire after a while and work only once. Get a new one below.
-              </motion.p>
-
-              <form onSubmit={handleResend} noValidate className="tw-space-y-4">
-                <motion.div variants={fadeUp}>
-                  <AuthField
-                    id="resendEmail"
-                    name="email"
-                    type="email"
-                    label="Email address"
-                    placeholder="you@company.com"
-                    autoComplete="email"
-                    value={resendEmail}
-                    onChange={(e) => {
-                      setResendEmail(e.target.value);
-                      setResendError("");
-                    }}
-                    error={resendError}
-                    required
-                  />
-                </motion.div>
-
-                <motion.div variants={fadeUp}>
-                  <AuthAlert tone="info" message={resendNotice} />
-                </motion.div>
-
-                <motion.div variants={fadeUp} className="tw-grid tw-grid-cols-1 tw-gap-3 sm:tw-grid-cols-[1.4fr_1fr]">
-                  <PrimaryButton type="submit" icon={RefreshCw} loading={resending} loadingText="Sending…">
-                    Resend email
-                  </PrimaryButton>
-                  <GhostButton type="button" icon={ArrowLeft} onClick={() => navigate("/auth/signup")}>
-                    Start over
-                  </GhostButton>
-                </motion.div>
-              </form>
-            </>
-          )}
-        </motion.div>
-      </AnimatePresence>
-
-      {stage !== "created" && (
-        <p className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
-          Already have an account?{" "}
-          <Link to="/auth/signin" className="tw-font-semibold tw-text-[#0072ff] hover:tw-text-[#005fd6] hover:tw-underline">
-            Sign in
-          </Link>
-        </p>
-      )}
-    </div>
+    <motion.div key="sent" variants={staggerContainer} initial="hidden" animate="show">
+      <SignupStepper current={2} />
+      <IconBadge icon={Mail} />
+      <FormHeader
+        title="Check your email"
+        subtitle={knownEmail
+          ? <>We sent a verification email to <b className="tw-break-all tw-font-semibold tw-text-slate-700">{knownEmail}</b>. Open the link in it, or paste it below.</>
+          : "Open the link in your verification email, or paste it below."}
+      />
+      <form onSubmit={(e) => { e.preventDefault(); verify(extractToken(code)); }} noValidate className="tw-space-y-4">
+        <AuthAlert message={error} />
+        <AuthAlert tone="success" icon={CheckCircle2} message={notice} />
+        {!knownEmail && (
+          <AuthField id="resend-email" icon={Mail} type="email" label="Email address" placeholder="you@company.com" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        )}
+        <AuthField
+          id="code" icon={KeyRound} label="Verification link or code" placeholder="Paste it here" autoComplete="one-time-code"
+          value={code} onChange={(e) => { setCode(e.target.value); setError(""); }}
+        />
+        <PrimaryButton type="submit" loading={busy} loadingText="Verifying…">Verify email</PrimaryButton>
+      </form>
+      <p className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
+        Didn&apos;t get it?{" "}
+        <button type="button" onClick={resend} disabled={cooldown > 0 || resending} className={linkClass}>
+          {resending ? "Sending…" : cooldown > 0 ? `Resend in ${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, "0")}` : "Resend email"}
+        </button>
+        <span className="tw-mx-2 tw-text-slate-300">·</span>
+        <Link to="/auth/signup" className={linkClass}>Change address</Link>
+      </p>
+    </motion.div>
   );
 };
 

@@ -8,13 +8,16 @@ const backendOrigin = configuredWindApiUrl || configuredApiUrl.replace(/\/api\/v
 
 export const env = {
   // Main application endpoints stay on the local adapter where the Render
-  // schema has no matching route. Engineering calculations and auth use the
-  // configured backend origin below.
+  // schema has no matching route. Engineering calculations use the
+  // configured backend origin below; sign-in uses the Auth Service.
   apiBaseUrl: TEST_MODE ? clean(import.meta.env.VITE_API_BASE_URL) || "/api/v1" : "/api/v1",
-  authBaseUrl: configuredAuthUrl || backendOrigin,
+  // Same-origin path that vite.config.js / vercel.json proxy to VITE_AUTH_API_BASE_URL. The Auth
+  // Service's SameSite cookies need this. Set VITE_AUTH_DIRECT=true only when the app and the
+  // service share a site (for example dashboard.diyprefab.com and auth.diyprefab.com).
+  authBaseUrl: TEST_MODE || import.meta.env.VITE_AUTH_DIRECT === "true" ? configuredAuthUrl : "/auth-api",
   socketUrl: TEST_MODE ? clean(import.meta.env.VITE_SOCKET_URL) : "",
   fileServerUrl: TEST_MODE ? (import.meta.env.VITE_FILE_SERVER_URL || "").trim() : "",
-  // Wind, purlin and the current credential endpoints are served by the same API origin.
+  // Wind and purlin calculations.
   windApiUrl: backendOrigin,
   windApiToken: (import.meta.env.VITE_WIND_API_TOKEN || "").trim(),
   googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim(),

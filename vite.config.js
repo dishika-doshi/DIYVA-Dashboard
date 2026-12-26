@@ -1,6 +1,8 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
 
 // Set TUNNEL=1 when you open the app through a VS Code dev tunnel.
 // The tunnel already serves HTTPS to the browser, so Vite itself must run
@@ -16,14 +18,32 @@ const httpsOptions =
     ? { key: fs.readFileSync(keyUrl), cert: fs.readFileSync(certUrl) }
     : undefined;
 
-export default defineConfig({
+// Sign-in calls go through our own origin so the Auth Service's SameSite cookies work.
+// The browser's Origin header is passed on untouched; the service checks it against its allow-list,
+// which contains http://localhost:3000 - hence the port below.
+const authProxy = (mode) => {
+  const target = loadEnv(mode, process.cwd(), "VITE_").VITE_AUTH_API_BASE_URL || "";
+  const { Agent } = target.startsWith("https:") ? https : http;
+  return {
+    "/auth-api": {
+      target,
+      changeOrigin: true,
+      // Reuse connections: opening a new one per request to the Auth Service sometimes stalls for ~20 s.
+      agent: new Agent({ keepAlive: true, maxSockets: 6 }),
+      rewrite: (path) => path.replace(/^\/auth-api/, ""),
+    },
+  };
+};
+
+export default defineConfig(({ mode }) => ({
   base: "/",
   plugins: [react()],
 
   server: {
     host: "0.0.0.0",
-    port: 5173,
+    port: 3000,
     strictPort: true,
+    proxy: authProxy(mode),
 
     https: httpsOptions,
 
@@ -41,6 +61,7 @@ export default defineConfig({
   },
 
   preview: {
+    proxy: authProxy(mode),
     headers: {
       "Cache-Control":
         "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -72,4 +93,4 @@ export default defineConfig({
     format: "es",
     plugins: () => [],
   },
-});
+}));

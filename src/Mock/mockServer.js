@@ -9,6 +9,8 @@ import {
   seedDepartments, buildQrf, buildWindOutputs, buildPurlinDesign, buildDes,
 } from "./mockData";
 import approvedKnackQrf from "./approvedKnackQrf.json";
+import { ensureAdminData, registerAdminRoutes } from "./adminMock";
+import { ensureLeadData, registerLeadRoutes } from "./leadsMock";
 
 const STORAGE_KEY = "diyva.mockdb.v3";
 const DAY = 86400000;
@@ -202,7 +204,7 @@ function seed() {
 
   return {
     version: 3,
-    users: USERS,
+    users: clone(USERS),
     departments, stages, audits,
     access,
     projects, projectStages, files,
@@ -298,6 +300,8 @@ function ensureKnackProjectAndQrf(data) {
 export function getDb() {
   if (!db) db = load() || seed();
   ensureKnackProjectAndQrf(db);
+  ensureAdminData(db);
+  ensureLeadData(db);
   save();
   return db;
 }
@@ -305,6 +309,16 @@ export function resetMockDb() {
   try { localStorage.removeItem(STORAGE_KEY); } catch { /* ignore */ }
   db = seed();
   ensureKnackProjectAndQrf(db);
+  ensureAdminData(db);
+  ensureLeadData(db);
+  save();
+}
+
+export function setMockActor({ first_name, last_name }) {
+  if (!first_name) return;
+  const data = getDb();
+  data.profile = { ...(data.profile || {}), first_name, last_name };
+  Object.assign(data.users.find((u) => u.user_id === DEV_USER_ID) || {}, { first_name, last_name });
   save();
 }
 
@@ -317,6 +331,10 @@ const latestApproved = (proc) => {
   return a.length ? a.reduce((x, y) => (y.version > x.version ? y : x)) : null;
 };
 const findProcess = (processId) => getDb().processes.find((p) => p.process_id === processId);
+const actorName = () => {
+  const u = { ...USERS[0], ...(getDb().profile || {}) };
+  return `${u.first_name} ${u.last_name}`.trim();
+};
 const findProject = (id) => getDb().projects.find((p) => p.project_id === id);
 const projectKey = (projectId) => findProject(projectId)?.qrf || "pune";
 
@@ -403,21 +421,6 @@ const route = (method, pattern, handler) => {
 
 /* --- users ---------------------------------------------------------------- */
 route("GET", "/users/get-user-by-id", () => ({ user: { ...USERS[0], ...(getDb().profile || {}) } }));
-// Profile screen "Save changes": keep the edit in the mock db so it survives a reload.
-route("PATCH", "/users/update-user/:id", ({ body }) => {
-  const d = getDb();
-  const b = body || {};
-  d.profile = {
-    ...(d.profile || {}),
-    ...(b.first_name !== undefined && { first_name: b.first_name }),
-    ...(b.last_name !== undefined && { last_name: b.last_name }),
-    ...(b.phone_numbers !== undefined && { phone_numbers: b.phone_numbers }),
-    ...(b.departments !== undefined && { departments: b.departments }),
-  };
-  save();
-  return ok({ message: "Profile updated (mock).", user: { ...USERS[0], ...d.profile } });
-});
-route("GET", "/users/get-users-company-by-id", () => ({ users: getDb().users }));
 
 /* --- projects ------------------------------------------------------------- */
 route("GET", "/project/get-projects", ({ query }) => {
@@ -468,8 +471,6 @@ route("GET", "/project/get-projects/:projectId", ({ params }) => {
 });
 
 route("POST", "/project/create-project-member", () => ok({ message: "Project access updated (mock)." }));
-route("POST", "/project/add-project-member", () => ok({ message: "Member added (mock)." }));
-route("POST", "/project/unassign-project-member", () => ok({ message: "Member removed (mock)." }));
 route("GET", "/project/:projectId/partners", () => ok({ data: [] }));
 
 /* --- files ---------------------------------------------------------------- */
@@ -716,15 +717,54 @@ route("DELETE", "/des/calculation/:id", ({ params }) => {
 });
 
 /* --- STAAD (not used by the engineering screens; kept harmless) ---------- */
-route("POST", "/staad/submit", () => ok({ job_id: uid("job-") }));
-route("GET", "/staad/status/:jobId", ({ params }) => ok({ job_id: params.jobId, status: "completed", progress: 100 }));
-route("GET", "/staad/download/:jobId", ({ params }) => ok({ data: { job_id: params.jobId, files: {}, all_files: [] } }));
-route("POST", "/staad/cancel/:jobId", () => ok({}));
+const STAAD_STEPS = ["Reading the QRF", "Building the frame geometry", "Applying dead, live and wind loads", "Running the structural analysis", "Optimizing member sizes", "Writing the result files"];
+const STAAD_SECONDS = 24;
+const staadJob = (id) => {
+  const job = (getDb().staadJobs || []).find((j) => j.job_id === id);
+  if (!job) throw new MockHttpError(404, "STAAD run not found");
+  const share = Math.min(1, (Date.now() - job.created_ms) / 1000 / STAAD_SECONDS);
+  // A file with "fail" in its name shows what a failed run looks like.
+  const failed = job.will_fail && share >= 0.55;
+  return { job, share, status: job.cancelled ? "cancelled" : failed ? "failed" : share >= 1 ? "completed" : share < 0.08 ? "queued" : "running" };
+};
+route("POST", "/staad/submit", ({ form }) => {
+  const file = form?.get("qrf_file");
+  if (!file) throw new MockHttpError(400, "Attach a QRF file");
+  const d = getDb();
+  const job = { job_id: uid("job-"), project_name: form.get("project_name") || "Untitled Project", optimize: form.get("run_optimization") !== "false", will_fail: /fail/i.test(file.name || ""), created_ms: Date.now() };
+  d.staadJobs = [job, ...(d.staadJobs || [])].slice(0, 20);
+  save();
+  return ok({ data: { job_id: job.job_id } });
+});
+route("GET", "/staad/status/:jobId", ({ params }) => {
+  const { job, share, status } = staadJob(params.jobId);
+  const steps = job.optimize ? STAAD_STEPS : STAAD_STEPS.filter((s) => !s.startsWith("Optimizing"));
+  return ok({ data: {
+    job_id: job.job_id, status, progress: { completion_percentage: Math.round((status === "failed" ? 0.55 : share) * 100) },
+    current_step: status === "running" ? steps[Math.min(steps.length - 1, Math.floor(share * steps.length))] : "",
+    ...(status === "failed" && { error: "The analysis found an unstable frame (sample failure)." }),
+  } });
+});
+route("GET", "/staad/download/:jobId", ({ params }) => {
+  const { job, status } = staadJob(params.jobId);
+  if (status !== "completed") throw new MockHttpError(409, "The run hasn't finished yet");
+  const sample = (name) => (typeof URL.createObjectURL === "function" ? URL.createObjectURL(new Blob([`* SAMPLE FILE, NOT A REAL ANALYSIS\n* ${name}: ${job.project_name}\n`], { type: "text/plain" })) : `https://files.invalid/${job.job_id}`);
+  return ok({ data: { job_id: job.job_id, project_name: job.project_name, files: { std: sample("STAAD model"), anl: sample("Analysis output"), ...(job.optimize && { optimized_std: sample("Optimized model") }) }, all_files: [] } });
+});
+route("POST", "/staad/cancel/:jobId", ({ params }) => {
+  const { job, status } = staadJob(params.jobId);
+  if (!["queued", "running"].includes(status)) throw new MockHttpError(409, "This run has already finished");
+  job.cancelled = true;
+  save();
+  return ok({});
+});
 
 /* --- departments (axios, returns a plain array) --------------------------- */
 route("GET", "/dept/get-departments", ({ query }) => {
   const status = query.status === "archived" ? "archived" : "active";
-  return getDb().departments.filter((x) => x.status === status).sort((a, b) => a.order - b.order);
+  const d = getDb();
+  return d.departments.filter((x) => x.status === status).sort((a, b) => a.order - b.order)
+    .map((x) => ({ ...x, stages: d.stages.filter((s) => s.department_id === x.department_id && s.status !== "deleted") }));
 });
 route("POST", "/dept/create-department", ({ body }) => {
   const d = getDb();
@@ -733,7 +773,7 @@ route("POST", "/dept/create-department", ({ body }) => {
     tags: body?.tags || [], status: "active", order: Math.max(0, ...d.departments.map((x) => x.order)) + 1, created_at: iso(Date.now()),
   };
   d.departments.push(dep);
-  d.audits.unshift({ audit_id: uid("a-"), action: "create", department_id: dep.department_id, department_name: dep.dept_name, changed_by_name: "Dev User", timestamp: iso(Date.now()), changes: { before: {}, after: { dept_name: dep.dept_name } } });
+  d.audits.unshift({ audit_id: uid("a-"), action: "create", department_id: dep.department_id, department_name: dep.dept_name, changed_by_name: actorName(), timestamp: iso(Date.now()), changes: { before: {}, after: { dept_name: dep.dept_name } } });
   save();
   return ok({ data: dep });
 });
@@ -755,7 +795,7 @@ route("PATCH", "/dept/update-department/:id", ({ params, body }) => {
   if (body?.status === "deleted") d.departments = d.departments.filter((x) => x.department_id !== params.id);
   else Object.assign(dep, body);
   const action = body?.status === "archived" ? "archive" : body?.status === "deleted" ? "delete" : body?.status === "active" && before.status === "archived" ? "restore" : "update";
-  d.audits.unshift({ audit_id: uid("a-"), action, department_id: params.id, department_name: dep.dept_name, changed_by_name: "Dev User", timestamp: iso(Date.now()), changes: { before, after } });
+  d.audits.unshift({ audit_id: uid("a-"), action, department_id: params.id, department_name: dep.dept_name, changed_by_name: actorName(), timestamp: iso(Date.now()), changes: { before, after } });
   save();
   return ok({ data: dep });
 });
@@ -774,7 +814,7 @@ route("POST", "/stages/create-stage", ({ body }) => {
   const order = Math.max(0, ...d.stages.filter((s) => s.department_id === dep.department_id).map((s) => s.order)) + 1;
   const stage = { stage_id: uid("s-"), department_id: dep.department_id, stage_name: body.stage_name, stage_description: body.stage_description || "", tags: body.tags || [], order, status: "active" };
   d.stages.push(stage);
-  d.stageAudits.unshift({ stage_id: stage.stage_id, department_id: dep.department_id, department_name: dep.dept_name, stage_name: stage.stage_name, action: "create", changed_by_name: "Dev User", timestamp: iso(Date.now()), changes: { before: {}, after: { stage_name: stage.stage_name } } });
+  d.stageAudits.unshift({ stage_id: stage.stage_id, department_id: dep.department_id, department_name: dep.dept_name, stage_name: stage.stage_name, action: "create", changed_by_name: actorName(), timestamp: iso(Date.now()), changes: { before: {}, after: { stage_name: stage.stage_name } } });
   save();
   return ok({ data: stage });
 });
@@ -795,18 +835,17 @@ route("PATCH", "/stages/update-stage/:deptId/:stageId", ({ params, body }) => {
   Object.entries(body || {}).forEach(([k, v]) => { before[k] = s[k]; after[k] = v; });
   Object.assign(s, body);
   const dep = d.departments.find((x) => x.department_id === params.deptId);
-  d.stageAudits.unshift({ stage_id: s.stage_id, department_id: params.deptId, department_name: dep?.dept_name, stage_name: s.stage_name, action: body?.status === "deleted" ? "delete" : "update", changed_by_name: "Dev User", timestamp: iso(Date.now()), changes: { before, after } });
+  d.stageAudits.unshift({ stage_id: s.stage_id, department_id: params.deptId, department_name: dep?.dept_name, stage_name: s.stage_name, action: body?.status === "deleted" ? "delete" : "update", changed_by_name: actorName(), timestamp: iso(Date.now()), changes: { before, after } });
   save();
   return ok({ data: s });
 });
 route("GET", "/stages/stage-audits/:deptId", ({ params }) =>
   ok({ data: getDb().stageAudits.filter((a) => a.department_id === params.deptId) }));
 
-/* --- chat (project pages): empty conversations ---------------------------- */
-route("GET", "/project/get-chats-department", () => ok({ data: [], messages: [] }));
-route("GET", "/project/get-chats-partner", () => ok({ data: [], messages: [] }));
+/* --- everything the admin screens use --------------------------------------- */
 route("GET", "/get-conversations", () => ok({ data: [] }));
-route("POST", "/project/send-message", () => ok({ data: {} }));
+registerAdminRoutes({ route, getDb, save, ok, MockHttpError });
+registerLeadRoutes({ route, getDb, save, ok, MockHttpError });
 
 /* ----------------------------------------------------------------- dispatch */
 

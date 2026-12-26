@@ -2,7 +2,7 @@
 import React, { forwardRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, Check, Loader2 } from "lucide-react";
+import { AlertCircle, Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { EASE, fadeUp } from "./authMotion";
 
@@ -38,6 +38,58 @@ export const BrandLogo = () => {
 };
 
 /* ------------------------------------------------------------------
+   Sign-up progress: Create account - Verify email - Set up profile
+------------------------------------------------------------------- */
+const SIGNUP_STEPS = ["Create account", "Verify email", "Set up profile"];
+
+export const SignupStepper = ({ current }) => (
+  <ol className="tw-mb-6 tw-flex tw-items-center tw-justify-center tw-gap-2" aria-label="Sign-up progress">
+    {SIGNUP_STEPS.map((label, i) => {
+      const step = i + 1;
+      const done = step < current;
+      const active = step === current;
+      return (
+        <li key={label} aria-current={active ? "step" : undefined} className="tw-flex tw-items-center tw-gap-2">
+          {i > 0 && <span className={`tw-h-px tw-w-4 ${step <= current ? "tw-bg-[#0072ff]" : "tw-bg-slate-300"}`} />}
+          <span
+            className={`tw-flex tw-h-5 tw-w-5 tw-flex-shrink-0 tw-items-center tw-justify-center tw-rounded-full tw-text-[11px] tw-font-bold ${
+              done || active ? "tw-bg-[#0072ff] tw-text-white" : "tw-bg-slate-200 tw-text-slate-500"
+            }`}
+          >
+            {done ? <Check size={12} strokeWidth={3} /> : step}
+          </span>
+          <span className={`tw-whitespace-nowrap tw-text-xs ${active ? "tw-font-semibold tw-text-slate-900" : "tw-hidden tw-text-slate-500 sm:tw-inline"}`}>
+            {label}
+          </span>
+        </li>
+      );
+    })}
+  </ol>
+);
+
+/* ------------------------------------------------------------------
+   Round icon above a heading, and the show / hide password button
+------------------------------------------------------------------- */
+export const IconBadge = ({ icon: Icon, tone = "tw-bg-blue-100/70 tw-text-[#0072ff]" }) => (
+  <div className="tw-mb-4 tw-flex tw-justify-center">
+    <div className={`tw-flex tw-h-14 tw-w-14 tw-items-center tw-justify-center tw-rounded-full ${tone}`}>
+      <Icon size={25} />
+    </div>
+  </div>
+);
+
+export const PasswordToggle = ({ visible, onToggle }) => (
+  <button
+    type="button"
+    onClick={onToggle}
+    aria-label={visible ? "Hide password" : "Show password"}
+    className="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-lg tw-text-slate-400 hover:tw-bg-slate-100 hover:tw-text-slate-700"
+  >
+    {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+  </button>
+);
+
+/* ------------------------------------------------------------------
    Page heading (centered)
 ------------------------------------------------------------------- */
 export const FormHeader = ({ title, subtitle }) => (
@@ -70,7 +122,7 @@ export const FieldMessage = ({ children, tone = "error" }) => (
 );
 
 const inputBase =
-  "tw-block tw-h-10 tw-w-full tw-rounded-lg tw-border tw-bg-white tw-px-3.5 tw-text-[15px] tw-text-slate-900 tw-outline-none tw-transition-all tw-duration-150 placeholder:tw-text-slate-400 read-only:tw-bg-slate-50 read-only:tw-text-slate-500";
+  "tw-block tw-h-11 tw-w-full tw-rounded-xl tw-border tw-bg-white tw-px-3.5 tw-text-[15px] tw-text-slate-900 tw-outline-none tw-transition-all tw-duration-150 placeholder:tw-text-slate-400 read-only:tw-bg-slate-50 read-only:tw-text-slate-500";
 
 const inputState = (error) =>
   error
@@ -155,7 +207,7 @@ export const PrimaryButton = ({
     whileHover={disabled || loading ? undefined : { y: -1 }}
     whileTap={disabled || loading ? undefined : { scale: 0.985 }}
     disabled={disabled || loading}
-    className={`${BRAND} tw-group tw-flex tw-h-10 tw-w-full tw-items-center tw-justify-center tw-gap-2 tw-rounded-lg tw-px-5 tw-text-[15px] tw-font-semibold tw-text-white tw-shadow-[0_1px_2px_rgba(0,40,120,0.25),inset_0_1px_0_rgba(255,255,255,0.18)] tw-transition-colors hover:tw-shadow-[0_6px_16px_-6px_rgba(0,114,255,0.6)] disabled:tw-cursor-not-allowed disabled:tw-opacity-50 ${className}`}
+    className={`${BRAND} tw-group tw-flex tw-h-11 tw-w-full tw-items-center tw-justify-center tw-gap-2 tw-rounded-xl tw-px-5 tw-text-[15px] tw-font-semibold tw-text-white tw-shadow-[0_1px_2px_rgba(0,40,120,0.25),inset_0_1px_0_rgba(255,255,255,0.18)] tw-transition-colors hover:tw-shadow-[0_6px_16px_-6px_rgba(0,114,255,0.6)] disabled:tw-cursor-not-allowed disabled:tw-opacity-50 ${className}`}
     {...props}
   >
     {loading ? (
@@ -176,7 +228,7 @@ export const GhostButton = ({ children, icon: Icon, className = "", ...props }) 
   <motion.button
     whileHover={{ y: -1 }}
     whileTap={{ scale: 0.985 }}
-    className={`tw-flex tw-h-10 tw-w-full tw-items-center tw-justify-center tw-gap-2 tw-rounded-lg tw-border tw-border-slate-300 tw-bg-white tw-px-5 tw-text-[15px] tw-font-semibold tw-text-slate-700 hover:tw-bg-slate-50 ${className}`}
+    className={`tw-flex tw-h-11 tw-w-full tw-items-center tw-justify-center tw-gap-2 tw-rounded-xl tw-border tw-border-slate-300 tw-bg-white tw-px-5 tw-text-[15px] tw-font-semibold tw-text-slate-700 hover:tw-bg-slate-50 ${className}`}
     {...props}
   >
     {Icon && <Icon size={17} />}
@@ -230,13 +282,19 @@ export const AuthCheckbox = ({ id, checked, onChange, children }) => (
         )}
       </AnimatePresence>
     </span>
-    <span className="tw-text-sm tw-text-slate-600">{children}</span>
+    <span className="tw-text-[13px] tw-text-slate-600">{children}</span>
   </label>
 );
 
 /* ------------------------------------------------------------------
    Alert banner (failed login, info notes)
 ------------------------------------------------------------------- */
+const ALERT_TONES = {
+  error: "tw-border-rose-200 tw-bg-rose-50 tw-text-rose-700",
+  info: "tw-border-blue-200 tw-bg-blue-50 tw-text-slate-700",
+  success: "tw-border-emerald-100 tw-bg-emerald-50 tw-text-emerald-700",
+};
+
 export const AuthAlert = ({ message, tone = "error", icon: Icon = AlertCircle }) => (
   <AnimatePresence initial={false}>
     {message && (
@@ -249,14 +307,11 @@ export const AuthAlert = ({ message, tone = "error", icon: Icon = AlertCircle })
         className="tw-overflow-hidden"
       >
         <div
-          className={`tw-flex tw-items-start tw-gap-2.5 tw-rounded-lg tw-border tw-px-3.5 tw-py-3 tw-text-sm ${
-            tone === "error"
-              ? "tw-border-rose-200 tw-bg-rose-50 tw-text-rose-700"
-              : "tw-border-blue-200 tw-bg-blue-50 tw-text-slate-700"
-          }`}
+          role={tone === "error" ? "alert" : "status"}
+          className={`tw-flex tw-items-start tw-gap-2.5 tw-rounded-xl tw-border tw-px-3.5 tw-py-2.5 tw-text-[13px] tw-font-medium ${ALERT_TONES[tone]}`}
         >
-          <Icon size={18} className="tw-mt-px tw-flex-shrink-0" />
-          <span>{message}</span>
+          <Icon size={17} className="tw-mt-px tw-flex-shrink-0" />
+          <span className="tw-min-w-0 tw-break-words">{message}</span>
         </div>
       </motion.div>
     )}

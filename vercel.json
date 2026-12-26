@@ -3,6 +3,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/auth-api/:path*",
+      "destination": "https://148-113-35-251.sslip.io/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

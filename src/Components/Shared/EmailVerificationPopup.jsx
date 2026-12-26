@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-const EmailVerificationPopup = ({ onClose, userDetails }) => {
+const EmailVerificationPopup = ({ onClose, userDetails, profilePath = "/profile" }) => {
     const [isShowing, setIsShowing] = useState(false);
     const navigate = useNavigate();
 
@@ -24,7 +24,7 @@ const EmailVerificationPopup = ({ onClose, userDetails }) => {
         // ✅ redirect without reload
         setTimeout(() => {
             onClose();
-            navigate('/profile');
+            navigate(profilePath);
         }, 300);
     };
 

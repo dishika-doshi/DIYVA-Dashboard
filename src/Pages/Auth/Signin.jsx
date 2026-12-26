@@ -1,42 +1,33 @@
-// Email/password sign-in against the engineering API.
+// Sign in with the Auth Service, then continue to organization access (/auth/continue).
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { Link } from "react-router-dom";
+import { CheckCircle2, Lock, Mail } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
-import { loginWithAuthService } from "../../Services/authApi";
-import {
-  AuthAlert,
-  AuthCheckbox,
-  AuthField,
-  FormHeader,
-  PrimaryButton,
-} from "../../Components/Auth/AuthUI";
+import { login } from "../../Services/authApi";
+import { readInvitation, startSession } from "../../Services/authSession";
+import { AuthAlert, AuthCheckbox, AuthField, FormHeader, PasswordToggle, PrimaryButton } from "../../Components/Auth/AuthUI";
 import { fadeUp, staggerContainer } from "../../Components/Auth/authMotion";
+import { SIGNUP_EMAIL_KEY } from "../../Components/Auth/authRules";
 
 const REMEMBER_KEY = "rememberedEmail";
-
-const readRememberedEmail = () => {
-  try {
-    return localStorage.getItem(REMEMBER_KEY) || "";
-  } catch {
-    return "";
-  }
+const NOTICES = {
+  "account-ready": "Account ready. Sign in to continue.",
+  "password-changed": "Password changed. Sign in with your new password.",
 };
 
 const Signin = () => {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [email, setEmail] = useState(() => sessionStorage.getItem(SIGNUP_EMAIL_KEY) || localStorage.getItem(REMEMBER_KEY) || "");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [formData, setFormData] = useState(() => ({ email: readRememberedEmail(), password: "" }));
-  const [rememberMe, setRememberMe] = useState(() => !!readRememberedEmail());
+  const [rememberMe, setRememberMe] = useState(() => Boolean(localStorage.getItem(REMEMBER_KEY)));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [shaking, setShaking] = useState(false);
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-    if (error) setError("");
-  };
+  const notice = NOTICES[params.get("notice")] || (readInvitation() ? "Sign in with the invited email address to accept your invitation." : "");
 
   const fail = (message) => {
     setError(message);
@@ -46,134 +37,66 @@ const Signin = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await callSignIn({ email: formData.email, password: formData.password });
-  };
-
-  const callSignIn = async (payload) => {
+    if (!email.trim() || !password) return fail("Enter your email address and password.");
     setError("");
     setLoading(true);
-
     try {
-      const data = await loginWithAuthService({
-        email: payload.email,
-        password: payload.password,
-      });
-
-      // Two-step verification isn't available in the app yet.
-      if (data?.status === "mfa_required") {
-        throw new Error("This account requires two-step verification, which isn't available here yet.");
+      const session = await login({ email, password, rememberMe });
+      if (session?.status === "mfa_required") {
+        return fail("This account needs two-step verification, which isn't available here yet.");
       }
+      if (!session?.access_token) return fail("Sign-in didn't complete. Please try again.");
 
-      if (!data?.access_token) {
-        throw new Error("Authentication succeeded without an access token.");
-      }
-
-      try {
-        if (rememberMe) {
-          localStorage.setItem(REMEMBER_KEY, formData.email);
-        } else {
-          localStorage.removeItem(REMEMBER_KEY);
-        }
-      } catch {
-        // Ignore browser storage restrictions for the Remember me feature.
-      }
-
-      // The engineering auth API exposes sign-in/sign-up but no workspace-selection routes.
-      localStorage.setItem("token", data.access_token);
-      window.location.assign("/");
+      if (rememberMe) localStorage.setItem(REMEMBER_KEY, email.trim());
+      else localStorage.removeItem(REMEMBER_KEY);
+      sessionStorage.removeItem(SIGNUP_EMAIL_KEY);
+      startSession(session);
+      navigate("/auth/continue", { replace: true });
     } catch (err) {
-      let message = err?.message || "Something went wrong. Please try again.";
-      if (err?.status === 401) {
-        // Incorrect details: stay here, keep the email, clear the password.
-        message = "Incorrect email or password.";
-        setFormData((prev) => ({ ...prev, password: "" }));
-      } else if (!err?.status && err?.name !== "TimeoutError" && !/two-step/.test(message)) {
-        message = "We couldn't reach the server. Check your connection and try again.";
-      }
-      fail(message);
-      console.error("Login error:", err);
+      if (err.status === 401) {
+        setPassword("");
+        fail("Incorrect email or password.");
+      } else fail(err.message);
     } finally {
       setLoading(false);
     }
+    return undefined;
   };
-
-  const busy = loading;
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="show">
       <FormHeader title="Welcome back" subtitle="Sign in to your DIYPrefab admin console." />
 
-      <form onSubmit={handleSubmit} className={`tw-space-y-4 ${shaking ? "auth-shake" : ""}`}>
+      <form onSubmit={handleSubmit} noValidate className={`tw-space-y-4 ${shaking ? "auth-shake" : ""}`}>
+        <AuthAlert tone="success" icon={CheckCircle2} message={error ? "" : notice} />
         <AuthAlert message={error} />
 
         <motion.div variants={fadeUp}>
           <AuthField
-            id="email"
-            icon={Mail}
-            name="email"
-            type="email"
-            label="Email address"
-            placeholder="you@company.com"
-            autoComplete="email"
-            value={formData.email}
-            onChange={handleInputChange}
-            required
+            id="email" icon={Mail} name="email" type="email" label="Email address" placeholder="you@company.com"
+            autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} required
           />
         </motion.div>
-
         <motion.div variants={fadeUp}>
           <AuthField
-            id="password"
-            icon={Lock}
-            name="password"
-            type={showPassword ? "text" : "password"}
-            label="Password"
-            placeholder="Enter your password"
-            autoComplete="current-password"
-            value={formData.password}
-            onChange={handleInputChange}
-            required
-            right={
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-md tw-text-slate-400 hover:tw-bg-slate-100 hover:tw-text-slate-700"
-              >
-                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-              </button>
-            }
+            id="password" icon={Lock} name="password" type={showPassword ? "text" : "password"} label="Password" placeholder="Enter your password"
+            autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); setError(""); }} required
+            right={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
           />
         </motion.div>
-
-        <motion.div variants={fadeUp}>
-          <div className="tw-flex tw-items-center tw-justify-between tw-gap-3">
-            <AuthCheckbox id="remember-me" checked={rememberMe} onChange={() => setRememberMe((v) => !v)}>
-              Remember me
-            </AuthCheckbox>
-            <Link
-              to="/auth/forgot-password"
-              className="tw-text-[13px] tw-font-semibold tw-text-[#0072ff] hover:tw-text-[#005fd6] hover:tw-underline"
-            >
-              Forgot password?
-            </Link>
-          </div>
+        <motion.div variants={fadeUp} className="tw-flex tw-items-center tw-justify-between tw-gap-3">
+          <AuthCheckbox id="remember-me" checked={rememberMe} onChange={() => setRememberMe((v) => !v)}>Remember me</AuthCheckbox>
+          <Link to="/auth/forgot-password" className="tw-whitespace-nowrap tw-text-[13px] tw-font-semibold tw-text-[#0072ff] hover:tw-underline">Forgot password?</Link>
         </motion.div>
-
         <motion.div variants={fadeUp}>
-          <PrimaryButton type="submit" loading={loading} loadingText="Signing in…" disabled={busy}>
-            Sign in
-          </PrimaryButton>
+          <PrimaryButton type="submit" loading={loading} loadingText="Signing in…">Sign in</PrimaryButton>
         </motion.div>
-
       </form>
 
-      <motion.p variants={fadeUp} className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
+      <p className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
         Don&apos;t have an account?{" "}
-        <Link to="/auth/signup" className="tw-font-semibold tw-text-[#0072ff] hover:tw-text-[#005fd6] hover:tw-underline">
-          Sign up
-        </Link>
-      </motion.p>
+        <Link to="/auth/signup" className="tw-font-semibold tw-text-[#0072ff] hover:tw-underline">Sign up</Link>
+      </p>
     </motion.div>
   );
 };

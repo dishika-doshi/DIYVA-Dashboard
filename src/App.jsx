@@ -1,10 +1,12 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import React, { useEffect, useState } from "react";
-import { useRecoilState, useSetRecoilState } from "recoil";
+import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import RecoilNexus from "recoil-nexus";
+import { toast } from "react-toastify";
 
 // Layouts
 import AuthLayout from "./Layouts/AuthLayout";
+import AdminLayout from "./Layouts/AdminLayout";
 import UnAuthLayout from "./Layouts/UnAuthLayout";
 
 // Auth Pages
@@ -13,19 +15,25 @@ import Signup from "./Pages/Auth/Signup";
 import ForgotPassword from "./Pages/Auth/ForgotPassword";
 import ResetPassword from "./Pages/Auth/ResetPassword";
 import VerifyEmail from "./Pages/Auth/VerifyEmail";
-import PostLogin from "./Pages/Auth/PostLogin";
+import OrganizationAccess from "./Pages/Auth/OrganizationAccess";
+import InvitationLink from "./Pages/Auth/InvitationLink";
 import AccountStatusPage from "./Pages/Auth/AccountStatusPage";
 import NoAccessPage from "./Pages/Auth/NoAccessPage";
-import { AUTH_EXPIRED_EVENT, TOKEN_REFRESHED_EVENT } from "./Services/apiClient";
-import { clearClientStorage } from "./Services/session";
+import {
+  AUTH_EXPIRED_EVENT, clearCredentials, closeOrganization, currentOrganization, keepSessionAlive, withAccessToken,
+} from "./Services/authSession";
+import { getMe, selectOrganization } from "./Services/authApi";
+import { appAccessFor, splitName } from "./Services/organizationAccess";
 
 // State
 import { AuthenticateState } from "./State/Auth";
 import { userDetailsState, userRoleState, userPermissionsState, userIdState, userTypeState, userAccountState } from "./State/User";
 import { socketState } from "./State/Socket";
-import { account_type, backendUrl } from "./Utils/constant";
+import { backendUrl } from "./Utils/constant";
+import { MOCK_MODE } from "./Config/env";
+import { setMockActor } from "./Mock/mockServer";
 import { getAccessibleRoutes, hasWorkspaceAccess } from "./Config/routeConfig";
-// import { decodeJwt } from "./Utils/Functions/utils";
+import { ADMIN_HOME, getAdminRoutes } from "./Config/adminRoutes";
 import { employeeListAtom, extractBasicEmployeeListAtom } from "./State/employee";
 import { initializeSocket } from "./Services/SocketService";
 
@@ -38,7 +46,7 @@ const RouteWithLayout = ({ children, layout }) => {
 };
 
 const App = () => {
-  const [authState, setAuthState] = useRecoilState(AuthenticateState);
+  const authState = useRecoilValue(AuthenticateState);
   const [userDetails, setUserDetails] = useRecoilState(userDetailsState);
   const [userRole, setUserRole] = useRecoilState(userRoleState);
   const [userAccountDetails, setUserAccountDetails] = useRecoilState(userAccountState)
@@ -50,6 +58,7 @@ const App = () => {
   const setSocket = useSetRecoilState(socketState);
 
   const [loading, setLoading] = useState(true);
+  const [bootError, setBootError] = useState("");
 
   useEffect(() => {
     if (authState.isLogedIn) {
@@ -65,23 +74,19 @@ const App = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authState.token])
 
-  // Session ended (sign-out, or the refresh token no longer works): start clean at sign-in.
-  // A refreshed access token is mirrored into app state.
+  // Session ended (sign-out, or the refresh token no longer works): return to sign-in.
   useEffect(() => {
     const onExpired = () => {
-      clearClientStorage();
-      if (!window.location.pathname.startsWith("/auth/")) {
-        window.location.replace("/auth/signin");
-      }
+      clearCredentials();
+      window.location.replace("/auth/signin");
     };
-    const onRefreshed = (e) => setAuthState((prev) => ({ ...prev, token: e.detail }));
     window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
-    window.addEventListener(TOKEN_REFRESHED_EVENT, onRefreshed);
+    const stop = keepSessionAlive();
     return () => {
       window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
-      window.removeEventListener(TOKEN_REFRESHED_EVENT, onRefreshed);
+      stop();
     };
-  }, [setAuthState]);
+  }, []);
 
   useEffect(() => {
     const cleanup = initializeSocket(setSocket, userDetails);
@@ -89,76 +94,56 @@ const App = () => {
   }, [userDetails, setSocket]);
 
 
+  // The Auth Service decides who this is and what they may do in the open organization. This runs
+  // on every load, so a removed or suspended member loses access here.
   const getUserDetails = async () => {
+    setBootError("");
+    setLoading(true);
     try {
-      const response = await fetch(`${backendUrl}/users/get-user-by-id`, {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${authState.token}`
-        }
+      const { id, name } = currentOrganization();
+      const [me, context] = await withAccessToken((t) => Promise.all([getMe(t), selectOrganization(t, id)]));
+      const { role, accountType } = appAccessFor(context);
+
+      // Everything the Auth Service doesn't hold (phones, departments) still comes from the app's own store.
+      const response = await fetch(`${backendUrl}/users/get-user-by-id`);
+      if (!response.ok) throw new Error("We couldn't load your profile.");
+      const { user } = await response.json();
+
+      // The local mock signs its audit entries with the person who is really signed in.
+      if (MOCK_MODE) setMockActor(splitName(me.display_name));
+      fetchEmployees();
+
+      setUserDetails({
+        ...user,
+        ...splitName(me.display_name),
+        email: me.display_email,
+        account_status: me.email_verified_at ? "verified" : "pending",
+        role,
+        account_type: accountType,
+        organization_name: context.membership.tenant_name || name,
       });
+      setUserAccountDetails({ role, account_type: accountType });
+      setUserRole(role);
+      setUserId(user.user_id);
+      setUserType(accountType === "platform_provider");
+      setUserPermissions(context.permissions);
 
-      if (!response.ok) {
-        if (response.status === 401) {
-          clearClientStorage();
-          setAuthState({ token: null, isLogedIn: false });
-        } else if (response.status === 403) {
-          setUserRole("");
-        } else {
-          setUserRole("");
-        }
-        throw new Error(`HTTP error! status: ${response.status}`);
+      const grantedAs = sessionStorage.getItem("accessGranted");
+      if (grantedAs) {
+        sessionStorage.removeItem("accessGranted");
+        toast.success(`Signed in to ${context.membership.tenant_name || name} as ${grantedAs}.`);
       }
-
-      const data = await response.json();
-      // const token_json = decodeJwt(authState.token);
-
-      setUserDetails(data?.user);
-
-      const role = data?.user?.role;
-      const userType = data?.user?.account_type;
-
-      // console.log("///////////////////////////", role, userType)
-
-      let finalAccountType = "";
-
-      if (userType === account_type.customer) {
-        finalAccountType = account_type.customer;
-      } else if (userType === account_type.platform_provider) {
-        finalAccountType = account_type.platform_provider;
-      } else if (userType === account_type.partner) {
-        finalAccountType = account_type.partner;
-      } else {
-        finalAccountType = "";
-      }
-
-      let finalUserRole = null;
-
-      if (userType === account_type.customer) {
-        finalUserRole = account_type.customer;
-      } else if (userType === account_type.platform_provider) {
-        finalUserRole = role || null;
-      } else if (userType === account_type.partner) {
-        finalUserRole = account_type.partner;
-      }
-      // console.log("-------", finalUserRole)
-      setUserAccountDetails({
-        role: userType === account_type.platform_provider ? finalUserRole : role,
-        account_type: finalAccountType,
-      });
-
-      setUserRole(finalUserRole);
-      setUserId(data?.user?.user_id);
-      setUserType(userType === account_type.platform_provider);
-
-      const permissions = extractPermissions(data?.user);
-      setUserPermissions(permissions || []);
-
       setLoading(false);
-
     } catch (error) {
-      console.error('Error fetching user:', error);
-      setLoading(false);
+      if (error.status === 401) {
+        window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+      } else if (error.status === 403 || error.status === 404) {
+        closeOrganization();
+        window.location.replace("/auth/continue?step=select");
+      } else {
+        setBootError(error.message);
+        setLoading(false);
+      }
     }
   };
 
@@ -192,16 +177,6 @@ const App = () => {
     }));
   }
 
-  const extractPermissions = (userData) => {
-    if (!userData) return [];
-    if (Array.isArray(userData.permissions)) return userData.permissions;
-    if (Array.isArray(userData.user_permissions)) return userData.user_permissions;
-    if (Array.isArray(userData.rbac_permissions)) {
-      return userData.rbac_permissions.map(p => typeof p === 'string' ? p : p.permission_code);
-    }
-    return [];
-  };
-
   if (loading && authState.token) {
     return (
       <div className="tw-h-screen tw-w-full tw-flex tw-items-center tw-justify-center">
@@ -212,9 +187,21 @@ const App = () => {
     );
   }
 
+  if (bootError) {
+    return (
+      <div role="alert" className="tw-flex tw-h-screen tw-flex-col tw-items-center tw-justify-center tw-gap-4 tw-px-6 tw-text-center">
+        <h1 className="tw-text-xl tw-font-bold tw-text-slate-900">We couldn&apos;t verify your access</h1>
+        <p className="tw-text-sm tw-text-slate-600">{bootError}</p>
+        <button type="button" onClick={getUserDetails} className="tw-rounded-xl tw-bg-[#0b4a4c] tw-px-5 tw-py-2.5 tw-text-sm tw-font-semibold tw-text-white">
+          Try again
+        </button>
+      </div>
+    );
+  }
+
   // Get allowed routes
   const accessibleRoutes = getAccessibleRoutes(userAccountDetails, userRole, userPermissions);
-  // console.log(accessibleRoutes)
+  const adminRoutes = getAdminRoutes(userAccountDetails, userRole, userPermissions);
 
   let account_status = (userRole !== "" && userRole !== undefined) ? userDetails?.account_status : "error";
 
@@ -233,12 +220,10 @@ const App = () => {
         />
         <Route
           path="/auth/continue"
-          element={
-            <RouteWithLayout layout={UnAuthLayout}>
-              <PostLogin />
-            </RouteWithLayout>
-          }
+          element={<OrganizationAccess />}
         />
+        <Route path="/invitations/accept" element={<InvitationLink />} />
+        <Route path="/accept-invitation" element={<InvitationLink />} />
         <Route
           path="/reset-password"
           element={
@@ -313,6 +298,20 @@ const App = () => {
                   }
                 />
               ))}
+
+              {/* Admin dashboard: separate layout, sidebar and addresses */}
+              {adminRoutes.map(({ path, element }) => (
+                <Route
+                  key={path}
+                  path={path}
+                  element={
+                    <RouteWithLayout layout={AdminLayout}>
+                      {React.createElement(element)}
+                    </RouteWithLayout>
+                  }
+                />
+              ))}
+              {adminRoutes.length > 0 && <Route path={`${ADMIN_HOME}/*`} element={<Navigate to={ADMIN_HOME} replace />} />}
 
               {!hasWorkspaceAccess(accessibleRoutes) ? (
                 <Route path="/*" element={<NoAccessPage />} />

@@ -63,7 +63,7 @@ if (!token && process.env.VERIFY_EMAIL && process.env.VERIFY_PASSWORD) {
   await step("auth: login", async () => {
     const res = await fetch(`${AUTH}/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": globalThis.__csrf || "", Cookie: jar.join("; ") },
+      headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": globalThis.__csrf || "", Cookie: jar.join("; "), ...(ORIGIN && { Origin: ORIGIN }) },
       body: JSON.stringify({ email: process.env.VERIFY_EMAIL, password: process.env.VERIFY_PASSWORD, remember_me: false }),
     });
     const body = await j(res);
@@ -78,7 +78,7 @@ else log("SKIP", "auth: login", "set VERIFY_EMAIL and VERIFY_PASSWORD (or VERIFY
 
 if (token && jar.length) {
   await step("auth: refresh", async () => {
-    const res = await fetch(`${AUTH}/auth/refresh`, { method: "POST", headers: { Accept: "application/json", "X-CSRF-Token": globalThis.__csrf || "", Cookie: jar.join("; ") } });
+    const res = await fetch(`${AUTH}/auth/refresh`, { method: "POST", headers: { Accept: "application/json", "X-CSRF-Token": globalThis.__csrf || "", Cookie: jar.join("; "), ...(ORIGIN && { Origin: ORIGIN }) } });
     const body = await j(res);
     if (res.ok && body?.access_token) log("PASS", "auth: refresh issues a new access token");
     else log("FAIL", "auth: refresh", `status ${res.status}`);

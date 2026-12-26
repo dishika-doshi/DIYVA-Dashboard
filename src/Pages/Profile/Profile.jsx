@@ -29,6 +29,8 @@ import {
 import { account_type, backendUrl, countryCodes } from "../../Utils/constant";
 import { AuthenticateState } from "../../State/Auth";
 import ChangePasswordModal from "./ChangePasswordModal";
+import { updateDisplayName } from "../../Services/authApi";
+import { withAccessToken } from "../../Services/authSession";
 import ThemeSelector from "../../Components/Shared/ThemeSelector";
 import { Aurora, DrawCheck, SpotCard, Tilt } from "../../Components/Shared/PremiumUI";
 import OutsideClickHandler from "../../hooks/OutsideClickHandler";
@@ -340,6 +342,8 @@ const Profile = () => {
         };
 
         try {
+            // The Auth Service owns the name; everything else on this form is stored by the app.
+            await withAccessToken((t) => updateDisplayName(t, `${editedUser.firstName.trim()} ${editedUser.lastName.trim()}`));
             const response = await fetch(`${backendUrl}/users/update-user/${userDetails?.user_id}`, {
                 method: 'PATCH',
                 headers: {
@@ -724,8 +728,6 @@ const Profile = () => {
             <ChangePasswordModal
                 isOpen={isChangePasswordModalOpen}
                 onClose={() => setIsChangePasswordModalOpen(false)}
-                userEmail={user.email}
-                backendUrl={backendUrl}
             />
 
             {/* Verification Modals */}

@@ -4,8 +4,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useRecoilValue } from "recoil";
 import { userRoleState, userAccountState, userPermissionsState } from "../../State/User";
-import { getAccessibleRoutes } from "../../Config/routeConfig";
-import { NAV_SECTIONS, isNavActive } from "./navItems";
 import "../../Styles/shell.css";
 
 const EASE = [0.22, 1, 0.36, 1];
@@ -15,7 +13,7 @@ const EASE = [0.22, 1, 0.36, 1];
  *  - desktop: 216px, or a 68px icon rail when `collapsed` (labels appear as tooltips)
  *  - mobile: slides in as a drawer controlled by `mobileOpen`
  */
-export default function EngineeringSidebar({ collapsed, onToggleCollapse, isMobile, mobileOpen, onCloseMobile }) {
+export default function EngineeringSidebar({ area, collapsed, onToggleCollapse, isMobile, mobileOpen, onCloseMobile }) {
   const navigate = useNavigate();
   const location = useLocation();
   const role = useRecoilValue(userRoleState);
@@ -25,14 +23,14 @@ export default function EngineeringSidebar({ collapsed, onToggleCollapse, isMobi
 
   // Only show screens this user may open (same rule the router applies).
   const accessiblePaths = useMemo(
-    () => getAccessibleRoutes(account, role, permissions).map((r) => r.path),
-    [account, role, permissions]
+    () => area.routes(account, role, permissions).map((r) => r.path),
+    [area, account, role, permissions]
   );
 
   const rail = !isMobile && collapsed;
   const width = isMobile ? 260 : rail ? 68 : 216;
 
-  const sections = NAV_SECTIONS
+  const sections = area.sections
     .map((s) => ({ ...s, items: s.items.filter((i) => !i.path || accessiblePaths.includes(i.path)) }))
     .filter((s) => s.items.length > 0);
 
@@ -73,7 +71,7 @@ export default function EngineeringSidebar({ collapsed, onToggleCollapse, isMobi
             <div className="nav-list">
               {section.items.map((item) => {
                 const Icon = item.icon;
-                const active = isNavActive(item, location.pathname);
+                const active = area.isActive(item, location.pathname);
                 const planned = !item.path;
                 return (
                   <button
@@ -102,7 +100,7 @@ export default function EngineeringSidebar({ collapsed, onToggleCollapse, isMobi
         ))}
       </div>
 
-      {!isMobile && (
+      {!isMobile && !area.collapseFromTopbarOnly && (
         <div className="sidebar-foot">
           <button
             type="button"

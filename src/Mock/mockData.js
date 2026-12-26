@@ -1,6 +1,7 @@
 let idSequence = 0;
 
-export const uid = (prefix = "mock-") => `${prefix}${++idSequence}`;
+// The time part keeps ids unique after a reload, when the counter restarts but saved records stay.
+export const uid = (prefix = "mock-") => `${prefix}${Date.now().toString(36)}${++idSequence}`;
 export const DEV_USER_ID = "dev-user-1";
 
 export const USERS = [

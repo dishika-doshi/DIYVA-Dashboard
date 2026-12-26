@@ -1,45 +1,10 @@
 
 import { env } from "../Config/env";
-import { refreshSession } from "./authApi";
+import { AUTH_EXPIRED_EVENT, TOKEN_KEY, TOKEN_REFRESHED_EVENT, refreshAccessToken, renewSession } from "./authSession";
 import axios from "axios";
 import { handleMockRequest, resetMockDb } from "../Mock/mockServer";
 
-export const TOKEN_KEY = "token";
-export const AUTH_EXPIRED_EVENT = "diyva:auth-expired";
-export const TOKEN_REFRESHED_EVENT = "diyva:token-refreshed";
-
-let refreshInFlight = null;
-
-export async function refreshAccessToken() {
-  if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      try {
-        const data = await refreshSession();
-        const token = data?.access_token;
-
-        if (token) {
-          localStorage.setItem(TOKEN_KEY, token);
-
-          window.dispatchEvent(
-            new CustomEvent(TOKEN_REFRESHED_EVENT, {
-              detail: token,
-            })
-          );
-
-          return token;
-        }
-      } catch {
-        // Refresh failure is handled as an expired session.
-      }
-
-      return null;
-    })().finally(() => {
-      refreshInFlight = null;
-    });
-  }
-
-  return refreshInFlight;
-}
+export { AUTH_EXPIRED_EVENT, TOKEN_KEY, TOKEN_REFRESHED_EVENT, refreshAccessToken };
 
 const isMockApiUrl = (value) => {
   try {
@@ -178,10 +143,10 @@ export function installApiClient({ mockMode = false } = {}) {
     // Another request may already have refreshed the token.
     const current = localStorage.getItem(TOKEN_KEY);
 
-    const fresh =
+    const { token: fresh, ended = true } =
       current && current !== sentToken
-        ? current
-        : await refreshAccessToken();
+        ? { token: current }
+        : await renewSession();
 
     if (fresh) {
       response = await nativeFetch(
@@ -194,9 +159,8 @@ export function installApiClient({ mockMode = false } = {}) {
       }
     }
 
-    window.dispatchEvent(
-      new Event(AUTH_EXPIRED_EVENT)
-    );
+    // An auth-service outage is not a sign-out; the next request tries again.
+    if (fresh || ended) window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
 
     return response;
   };

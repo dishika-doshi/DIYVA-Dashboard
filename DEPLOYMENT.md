@@ -9,28 +9,38 @@ environment or in `.env.production`. Missing required values make the app show a
 | Variable | Required | Purpose |
 |---|---|---|
 | `VITE_API_BASE_URL` | yes | Backend API, including `/api/v1` |
-| `VITE_AUTH_API_BASE_URL` | yes | Backend origin used for authentication |
+| `VITE_AUTH_API_BASE_URL` | yes | Auth Service origin that `/auth-api` is proxied to |
 | `VITE_WIND_API_URL` | yes | Backend origin used for wind and purlin/girt calculations |
 | `VITE_SOCKET_URL` | recommended | Socket.IO server for live extraction/calculation updates |
 | `VITE_FILE_SERVER_URL` | recommended | Public base URL of uploaded files (keep trailing `/`) |
 | `VITE_GOOGLE_CLIENT_ID` | optional | Overrides the built-in Google sign-in client IDs |
 
-The current API origin for authentication, wind, and purlin/girt is
-`https://backend-xwaz.onrender.com`.
+Wind and purlin/girt use `https://backend-xwaz.onrender.com`. Sign-in and organizations use the
+Auth Service at `https://148-113-35-251.sslip.io` (API reference: `/docs`).
 
 ## 2. Auth service requirements
 
-Sign-in and sign-up use `POST /api/v1/auth/signin` and `POST /api/v1/auth/signup` with an
-email and password. The backend must allow the frontend origin and the `Content-Type`
-header. The app stores the returned access token in `localStorage` for authenticated requests.
+- The browser calls `/auth-api/*` on the dashboard's own origin; the host forwards it to the Auth
+  Service with the prefix removed. The service's session cookies are `SameSite=Lax`, so calling it
+  directly from another site cannot work. Vite does this locally, `vercel.json` on Vercel. When the
+  Auth Service moves, change both `VITE_AUTH_API_BASE_URL` and `vercel.json`.
+- **The dashboard's origin must be in the service's `allowed_origins`.** Otherwise login, refresh and
+  logout answer 400 `request_rejected`. On 2026-12-22 `http://localhost:3000` was accepted (the dev
+  port), while `http://localhost:5173` and `https://dashboard.diyprefab.com` were not.
+- Emails must link to `/verify-email#token=...`, `/reset-password#token=...` and
+  `/invitations/accept#token=...` (`?token=` also works).
+- The engineering API must accept the Auth Service's access tokens (`/.well-known/jwks.json`).
+
 ## 3. Hosting
 
 Static hosting of `dist/`. Configure a single-page-app fallback so every path serves
-`index.html` (Nginx: `try_files $uri /index.html;`).
+`index.html` (Nginx: `try_files $uri /index.html;`), and proxy `/auth-api/` to the Auth Service.
 
 ## 4. Roles
 
 Screens are available to `employee`, `admin` and `superadmin` users of the platform provider.
+Organization owners get `superadmin`; employee and provider members get `employee`; partners and
+customers keep those roles (`appAccessFor` in `src/Services/organizationAccess.js`).
 `employee` users are read-only in verification (they cannot edit or approve). Other roles see a
 "No access" page with a sign-out button.
 
@@ -38,7 +48,8 @@ Screens are available to `employee`, `admin` and `superadmin` users of the platf
 
 The current Render OpenAPI schema exposes these routes:
 
-- Auth: `POST /api/v1/auth/signup`, `POST /api/v1/auth/signin`
+- Auth Service: registrations, login / refresh / logout, password, `/v1/me`, memberships, tenant
+  selection, tenants, invitations and roles (see `src/Services/authApi.js`)
 - Wind: `POST /api/v1/wind/calculate`, `GET /api/v1/wind/runs`,
   `GET /api/v1/wind/status/:run_id`, `GET /api/v1/wind/results/:run_id`,
   `DELETE /api/v1/wind/runs/:run_id`, `GET /api/v1/wind/terrain-tile`

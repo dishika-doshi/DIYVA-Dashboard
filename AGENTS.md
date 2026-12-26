@@ -44,14 +44,14 @@ npm run dev
 # Production build (outputs to dist/)
 npm run build
 
-# Preview the production build locally on port 5173
+# Preview the production build locally on port 3000
 npm run prod
 
 # Lint the entire codebase with ESLint
 npm run lint
 ```
 
-There are **no test commands** — no testing framework is currently configured and there are no test/spec files in the repo.
+`npm test` runs the Vitest suites (config: `src/Config/vitest.config.js`).
 
 ## Project Structure
 
@@ -202,11 +202,35 @@ export const someApiCall = async (arg, token) => {
 - Notification sounds are played with a 1-second cooldown.
 
 ### Auth Flow
-1. On mount, `App.jsx` checks `AuthenticateState` (token from `localStorage`).
-2. If logged in, it fetches full user details from `/users/get-user-by-id` and derives role, account type, and permissions.
-3. If the account status is not active, the user is redirected to `/account` (account status page).
-4. Google OAuth is available for sign-in/sign-up.
-5. `serviceWorker` registrations are explicitly unregistered on boot to prevent stale builds and MIME errors.
+1. Sign up (email) -> `/verify-email` (link, then name and password) -> `/auth/signin`.
+2. `/auth/continue` (`OrganizationAccess.jsx`) loads the profile and memberships, then the user creates,
+   joins or selects an organization. The Auth Service confirms access before the app opens.
+3. `authApi.js` has one function per Auth Service route; `authSession.js` owns token storage and renewal
+   (access tokens last 5 minutes). Wrap authenticated calls in `withAccessToken`.
+4. The app is on only when `token` and `tenantId` are both in `localStorage`. `App.jsx` re-checks the
+   membership on every load and derives role and permissions from it.
+5. Auth calls go through the same-origin `/auth-api` proxy. The dev server runs on port 3000 because the
+   service only accepts allow-listed origins. See DEPLOYMENT.md section 2.
+6. Service workers are unregistered on boot to prevent stale builds and MIME errors.
+
+### Admin Screens
+- A separate dashboard under `/admin`, with its own sidebar and layout (`Layouts/AdminLayout.jsx`). Keep its pages
+  (`Pages/Admin/`) and links out of the engineering dashboard, and the other way round.
+- Routes, sidebar and access live in `Config/adminRoutes.js`. `getAdminRoutes()` is the one place that decides who may
+  open it; role-based access for admin, employee, user and client will be added there.
+- Opening an organization lands on the engineering dashboard (`/`) for everyone, only until role-based access arrives.
+  Then the role decides the landing page; the redirect is in `Pages/Auth/OrganizationAccess.jsx`.
+- UI kit: `Components/Admin/AdminUI.jsx` + `Styles/admin.css` (`ad-*` classes on the theme tokens). Data hooks:
+  `hooks/useAdminData.js` (`useAsync`, `usePagedList`, `useSort`, `useCan`).
+- Look and motion: `Styles/adminPremium.css`, `Components/Admin/Motion.jsx` (rising text, counters, rings, pointer light)
+  and `SteelFrame.jsx` (the 3D canvas building). All of it must respect `prefers-reduced-motion`.
+- `/admin/staad` follows a run with `hooks/useStaadJob.js`; its rules are in `Utils/staadRules.js`. In the mock, a file
+  with "fail" in its name shows a failed run.
+- One service per domain on `Services/adminClient.js`, which throws errors carrying `status`.
+- Every same-origin `/api/v1` call is answered by the browser mock (`Mock/mockServer.js`, `Mock/adminMock.js`).
+- `/admin/leads/:source` (contact-form, blog-query, whatsapp) shares `Components/Admin/LeadParts.jsx` and `Styles/leads.css`.
+- `PROPOSED ENDPOINTS` in `Services/stepsApi.js` (step status, tasks, comments) and `Services/leadsApi.js` (all leads) don't
+  exist on the backend yet.
 
 ### File-Processing Workflows
 The app supports structured file workflows defined in `Utils/constant.js` under `FILE_WORKFLOWS`:
@@ -234,7 +258,7 @@ Each workflow defines accepted formats, form fields, workflow steps, and next st
 
 ## Testing
 
-There is **no testing infrastructure** in this project (no Jest, Vitest, Cypress, or Playwright). There are no `.test.*` or `.spec.*` files. If you add tests, you will need to install and configure a test runner.
+Vitest covers route access, the local mock backend and the auth session. Run `npm test`. There are no end-to-end tests.
 
 ## Security Considerations
 

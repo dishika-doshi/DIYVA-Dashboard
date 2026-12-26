@@ -7,9 +7,9 @@
     "dev": "vite",
     "build": "node scripts/build.mjs",
     "lint": "eslint .",
-    "prod": "vite preview --port 5173",
+    "prod": "vite preview --port 3000",
     "build:staging": "node scripts/build.mjs --staging",
-    "test": "vitest run",
+    "test": "vitest run --config src/Config/vitest.config.js",
     "verify": "npm run lint && npm test && npm run build",
     "verify:backend": "node scripts/verify-backend.mjs"
   },

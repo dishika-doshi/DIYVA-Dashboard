@@ -2,9 +2,8 @@ import React, { useState } from 'react';
 import { CheckCircle, XCircle } from 'lucide-react';
 import { toast } from 'react-toastify';
 import OutsideClickHandler from '../../hooks/OutsideClickHandler';
-import { useRecoilValue } from 'recoil';
-import { userDetailsState } from '../../State/User';
-import { AuthenticateState } from '../../State/Auth';
+import { changePassword } from '../../Services/authApi';
+import { clearCredentials, withAccessToken } from '../../Services/authSession';
 
 const PasswordStrength = ({ password }) => {
     const hasLowerCase = /[a-z]/.test(password);
@@ -40,12 +39,8 @@ const PasswordStrength = ({ password }) => {
 const ChangePasswordModal = ({
     isOpen,
     onClose,
-    userEmail,
-    backendUrl,
 }) => {
-    const authData = useRecoilValue(AuthenticateState);
-    const userDetails = useRecoilValue(userDetailsState);
-    const hasPassword = userDetails["is_password_present"]
+    const hasPassword = true; // every Auth Service account has one
     const [passwordData, setPasswordData] = useState({
         oldPassword: '',
         newPassword: '',
@@ -174,65 +169,6 @@ const ChangePasswordModal = ({
         return !Object.values(newErrors).some(error => error !== '');
     };
 
-    // Handle form submission for setting password (Google users)
-    const handleSetPassword = async () => {
-        // Validate all fields (skip old password validation)
-        if (!validateAllFields()) {
-            toast.error('Please fix all errors before submitting');
-            return;
-        }
-
-        // Check password strength
-        if (!isPasswordStrong(passwordData.newPassword)) {
-            toast.error('Password does not meet strength requirements');
-            return;
-        }
-
-        // Check if passwords match
-        if (passwordData.newPassword !== passwordData.confirmPassword) {
-            toast.error('Passwords do not match');
-            return;
-        }
-
-        setIsSubmitting(true);
-
-        try {
-            // TODO: Replace with actual set password API when available
-            // For now, using a dummy API call
-            const response = await fetch(`${backendUrl}/auth/user/set-password`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${authData.token}`,
-                },
-                body: JSON.stringify({
-                    user_id: userDetails["user_id"],
-                    password: passwordData.newPassword,
-                }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                toast.success('Password set successfully!');
-                handleClose();
-            } else {
-                toast.error(data.message || 'Failed to set password');
-            }
-        } catch {
-            // Simulate success for demo purposes since API doesn't exist yet
-            toast.error('Failed to set password');
-            // console.log('Dummy API call for setting password');
-            // setTimeout(() => {
-            //     toast.success('Password set successfully!');
-            //     handleClose();
-            //     setIsSubmitting(false);
-            // }, 1000);
-        } finally {
-            setIsSubmitting(false);
-        }
-    };
-
     // Handle form submission for changing password
     const handleChangePassword = async () => {
         // Validate all fields
@@ -262,29 +198,19 @@ const ChangePasswordModal = ({
         setIsSubmitting(true);
 
         try {
-            const response = await fetch(`${backendUrl}/auth/user/password-change`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    email: userEmail,
-                    old_password: passwordData.oldPassword,
-                    new_password: passwordData.newPassword,
-                }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                toast.success('Password updated successfully!');
-                handleClose();
-            } else {
-                toast.error(data.message || 'Failed to update password');
-            }
+            await withAccessToken((token) => changePassword(token, {
+                currentPassword: passwordData.oldPassword,
+                newPassword: passwordData.newPassword,
+            }));
+            // The Auth Service ends every session after a password change, this one included.
+            clearCredentials();
+            window.location.assign('/auth/signin?notice=password-changed');
         } catch (error) {
-            console.error('Error updating password:', error);
-            toast.error('Failed to update password');
+            if (error.code === 'invalid_credentials') {
+                setErrors((prev) => ({ ...prev, oldPassword: 'Current password is incorrect' }));
+            } else {
+                toast.error(error.message || 'Failed to update password');
+            }
         } finally {
             setIsSubmitting(false);
         }
@@ -311,9 +237,9 @@ const ChangePasswordModal = ({
     };
 
     // Determine modal title and submit handler based on hasPassword
-    const modalTitle = hasPassword ? 'Change Password' : 'Set Password';
-    const submitHandler = hasPassword ? handleChangePassword : handleSetPassword;
-    const submitButtonText = hasPassword ? 'Update Password' : 'Set Password';
+    const modalTitle = 'Change Password';
+    const submitHandler = handleChangePassword;
+    const submitButtonText = 'Update Password';
 
     if (!isOpen) return null;
 

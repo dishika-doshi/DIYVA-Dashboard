@@ -6,6 +6,8 @@ import EngineeringSidebar from "../Common/Sidebar/EngineeringSidebar";
 import EmailVerificationPopup from "../Components/Shared/EmailVerificationPopup";
 import RouteErrorBoundary from "../Components/Shared/RouteErrorBoundary";
 import { userDetailsState } from "../State/User";
+import { getAccessibleRoutes } from "../Config/routeConfig";
+import { NAV_SECTIONS, currentSectionTitle, isNavActive } from "../Common/Sidebar/navItems";
 import "../Utils/theme"; // applies the saved light / dark theme and loads its styles
 import "../Styles/shell.css";
 
@@ -14,6 +16,16 @@ const PageLoader = () => (
     <div className="tw-w-10 tw-h-10 tw-border-4 tw-border-transparent tw-rounded-full tw-animate-spin" style={{ borderTopColor: "var(--brand)" }} />
   </div>
 );
+
+// What the frame shows for the engineering dashboard. The admin dashboard passes its own (AdminLayout).
+const MAIN_AREA = {
+  home: "/dashboard",
+  profile: "/profile",
+  sections: NAV_SECTIONS,
+  routes: getAccessibleRoutes,
+  isActive: isNavActive,
+  title: currentSectionTitle,
+};
 
 const COLLAPSE_KEY = "diyva.sidebarCollapsed";
 
@@ -29,7 +41,7 @@ function useIsMobile(breakpoint = 900) {
   return mobile;
 }
 
-const AuthLayout = ({ children }) => {
+const AuthLayout = ({ children, area = MAIN_AREA }) => {
   const userDetails = useRecoilValue(userDetailsState);
   const location = useLocation();
   const isMobile = useIsMobile();
@@ -55,14 +67,17 @@ const AuthLayout = ({ children }) => {
     });
 
   return (
-    <div className="shell dash-root">
+    <div className={`shell dash-root ${area.className || ""}`}>
+      {area.backdrop}
       <Topbar
+        area={area}
         isMobile={isMobile}
         collapsed={collapsed}
         onToggleSidebar={isMobile ? () => setMobileOpen(true) : toggleCollapsed}
       />
       <div className="shell-body">
         <EngineeringSidebar
+          area={area}
           isMobile={isMobile}
           collapsed={collapsed}
           onToggleCollapse={toggleCollapsed}
@@ -71,13 +86,13 @@ const AuthLayout = ({ children }) => {
         />
         <main key={location.pathname} className={`page-enter app-main dash-main${bleed ? " app-main--bleed" : ""}`}>
           <div className="app-main-inner">
-            <RouteErrorBoundary resetKey={location.pathname}>
+            <RouteErrorBoundary resetKey={location.pathname} home={area.home}>
               <Suspense fallback={<PageLoader />}>{children}</Suspense>
             </RouteErrorBoundary>
           </div>
         </main>
       </div>
-      {showVerificationPopup && <EmailVerificationPopup userDetails={userDetails} onClose={() => setShowVerificationPopup(false)} />}
+      {showVerificationPopup && <EmailVerificationPopup userDetails={userDetails} profilePath={area.profile} onClose={() => setShowVerificationPopup(false)} />}
     </div>
   );
 };

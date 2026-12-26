@@ -18,8 +18,7 @@ import {
   PrimaryButton,
 } from "../../Components/Auth/AuthUI";
 import { EASE, fadeUp } from "../../Components/Auth/authMotion";
-
-const MIN_PASSWORD = 8;
+import { MIN_PASSWORD, isDeadToken, takeTokenFromUrl } from "../../Components/Auth/authRules";
 
 const viewVariants = {
   hidden: { opacity: 0, y: 14 },
@@ -27,22 +26,9 @@ const viewVariants = {
   exit: { opacity: 0, y: -10, transition: { duration: 0.15 } },
 };
 
-function readAndStripToken() {
-  const fromHash = new URLSearchParams((window.location.hash || "").replace(/^#/, "")).get("token");
-  const fromQuery = new URLSearchParams(window.location.search).get("token");
-  const token = fromHash || fromQuery || "";
-  if (token) {
-    window.history.replaceState(window.history.state, document.title, window.location.pathname);
-  }
-  return token;
-}
-
-// 4xx that mean "this link can't be used any more" (as opposed to a fixable password problem).
-const isDeadLink = (err) => [401, 403, 404, 410].includes(err?.status);
-
 const ResetPassword = () => {
   const navigate = useNavigate();
-  const [token] = useState(readAndStripToken);
+  const [token] = useState(takeTokenFromUrl);
   const [stage, setStage] = useState(token ? "form" : "expired"); // form | success | expired
   const [error, setError] = useState(token ? "" : "This reset link is missing its token.");
 
@@ -70,12 +56,12 @@ const ResetPassword = () => {
       setStage("success");
     } catch (err) {
       console.error("Password reset failed:", err);
-      if (isDeadLink(err)) {
+      if (isDeadToken(err)) {
         setError("This reset link has expired or has already been used.");
         setStage("expired");
       } else {
         setError(err?.message || "We couldn't reset your password. Please try again.");
-        if (err?.name !== "TimeoutError") setConfirm("");
+        if (err?.code !== "timeout") setConfirm("");
       }
     } finally {
       setSubmitting(false);

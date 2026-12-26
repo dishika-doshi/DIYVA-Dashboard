@@ -1,13 +1,9 @@
-import { logoutFromAuthService } from "./authApi";
-import { AUTH_EXPIRED_EVENT } from "./apiClient";
+import { logout } from "./authApi";
+import { AUTH_EXPIRED_EVENT } from "./authSession";
 
 export function clearClientStorage() {
   try {
     localStorage.clear();
-  } catch {
-    /* storage unavailable */
-  }
-  try {
     sessionStorage.clear();
   } catch {
     /* storage unavailable */
@@ -17,7 +13,7 @@ export function clearClientStorage() {
 // Ends the session: tells the auth service (best effort), clears local state and
 // lets App return the user to sign-in.
 export async function endSession() {
-  const logoutRequest = logoutFromAuthService().catch(() => undefined);
+  const logoutRequest = logout().catch(() => undefined);
   clearClientStorage();
   await Promise.race([
     logoutRequest,

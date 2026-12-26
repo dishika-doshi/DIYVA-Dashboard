@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, UserRound, ChevronDown } from "lucide-react";
+import { ArrowLeftRight, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, UserRound, ChevronDown } from "lucide-react";
 import { useRecoilValue } from "recoil";
 import { userDetailsState } from "../../State/User";
 import { endSession } from "../../Services/session";
 import { useTheme } from "../../Utils/theme";
-import { currentSectionTitle } from "../Sidebar/navItems";
 import wordmarkDark from "../../assets/brand/wordmark-dark.png";
 import wordmarkLight from "../../assets/brand/wordmark-light.png";
 import "../../Styles/shell.css";
@@ -18,7 +17,7 @@ const initialsOf = (u) => {
 };
 
 /** Full-width top bar: logo, sidebar toggle, current section, theme switch and profile menu. */
-export default function Topbar({ isMobile, collapsed, onToggleSidebar }) {
+export default function Topbar({ area, isMobile, collapsed, onToggleSidebar }) {
   const user = useRecoilValue(userDetailsState);
   const location = useLocation();
   const navigate = useNavigate();
@@ -37,7 +36,8 @@ export default function Topbar({ isMobile, collapsed, onToggleSidebar }) {
   }, [open]);
 
   const fullName = user?.first_name ? `${user.first_name} ${user.last_name || ""}`.trim() : user?.email || "Account";
-  const role = (user?.role || "Engineer").replaceAll("_", " ");
+  const role = user?.role === "superadmin" ? "Owner" : (user?.role || "Engineer").replaceAll("_", " ");
+  const title = area.title(location.pathname);
   const dark = resolved === "dark";
   const ToggleIcon = isMobile ? Menu : collapsed ? PanelLeftOpen : PanelLeftClose;
 
@@ -50,26 +50,29 @@ export default function Topbar({ isMobile, collapsed, onToggleSidebar }) {
         <ToggleIcon size={22} />
       </button>
 
-      <Link to="/dashboard" className="topbar-brand" aria-label="DIY Prefab — go to dashboard">
+      <Link to={area.home} className="topbar-brand" aria-label="DIY Prefab — go to dashboard">
         <img className="logo-light-theme" src={wordmarkDark} alt="DIY Prefab" />
         <img className="logo-dark-theme" src={wordmarkLight} alt="" aria-hidden="true" />
       </Link>
 
+      {area.badge && <span className="topbar-area">{area.badge}</span>}
       <span className="topbar-sep" aria-hidden="true" />
       <div className="topbar-crumb">
-        <small>Engineering</small>
+        <small>{user?.organization_name || "Engineering"}</small>
         <AnimatePresence mode="wait" initial={false}>
           <motion.strong
-            key={currentSectionTitle(location.pathname)}
+            key={title}
             initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
           >
-            {currentSectionTitle(location.pathname)}
+            {title}
           </motion.strong>
         </AnimatePresence>
       </div>
 
       <div style={{ flex: 1 }} />
+
+      {area.tools}
 
       <button
         type="button" className="icon-btn" onClick={() => setPreference(dark ? "light" : "dark")}
@@ -117,8 +120,11 @@ export default function Topbar({ isMobile, collapsed, onToggleSidebar }) {
                 </div>
               </div>
               <div style={{ height: 1, background: "var(--line)", margin: "0 4px 6px" }} />
-              <button type="button" role="menuitem" className="menu-item" onClick={() => navigate("/profile")}>
+              <button type="button" role="menuitem" className="menu-item" onClick={() => navigate(area.profile)}>
                 <UserRound size={18} /> My profile
+              </button>
+              <button type="button" role="menuitem" className="menu-item" onClick={() => navigate("/auth/continue?step=select")}>
+                <ArrowLeftRight size={18} /> Switch organization
               </button>
               <button type="button" role="menuitem" className="menu-item" onClick={() => setPreference(dark ? "light" : "dark")}>
                 {dark ? <Sun size={18} /> : <Moon size={18} />} {dark ? "Light mode" : "Dark mode"}
