@@ -68,7 +68,7 @@ const Signin = () => {
     <motion.div variants={staggerContainer} initial="hidden" animate="show">
       <FormHeader title="Welcome back" subtitle="Sign in to your DIYPrefab account." />
 
-      <form onSubmit={handleSubmit} noValidate className={`tw-space-y-5 ${shaking ? "auth-shake" : ""}`}>
+      <form onSubmit={handleSubmit} noValidate className={`au-fields ${shaking ? "auth-shake" : ""}`}>
         <AuthAlert tone="success" icon={CheckCircle2} message={error ? "" : notice} />
         <AuthAlert message={error} />
 

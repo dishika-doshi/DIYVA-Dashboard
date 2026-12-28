@@ -16,7 +16,7 @@ import { google_client_id } from "../../Utils/constant";
 import { fadeUp } from "./authMotion";
 import { SIGNUP_EMAIL_KEY } from "./authRules";
 
-const UNAVAILABLE = "Google isn't available here yet. Please use your email address for now.";
+const UNAVAILABLE = "Google isn't available yet. Please use your email.";
 // The person closed Google's window: nothing went wrong, so nothing is shown.
 const CLOSED = ["popup_closed", "access_denied"];
 

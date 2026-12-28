@@ -40,7 +40,7 @@ const SignUp = () => {
     <motion.div variants={staggerContainer} initial="hidden" animate="show">
       <SignupStepper current={1} />
       <FormHeader title="Create your account" subtitle="Start with your work email. You'll choose a password after verifying it." />
-      <form onSubmit={handleSubmit} noValidate className="tw-space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="au-fields">
         <AuthAlert message={error} />
         <motion.div variants={fadeUp}>
           <AuthField
