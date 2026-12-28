@@ -58,7 +58,7 @@ npm run lint
 ```
 src/
   App.jsx              # Root router, auth gate, user bootstrap, socket init
-  main.jsx             # Entry point: React root, RecoilRoot, BrowserRouter, GoogleOAuthProvider, ToastContainer
+  main.jsx             # Entry point: React root, RecoilRoot, BrowserRouter, ToastContainer
   index.css            # Tailwind directives, custom scrollbars, keyframe animations
 
   Common/              # Shared chrome: Header, Footer, Sidebar
@@ -212,7 +212,9 @@ export const someApiCall = async (arg, token) => {
    membership on every load and derives role and permissions from it.
 5. Auth calls go through the same-origin `/auth-api` proxy. The dev server runs on port 3000 because the
    service only accepts allow-listed origins. See DEPLOYMENT.md section 2.
-6. Service workers are unregistered on boot to prevent stale builds and MIME errors.
+6. `Components/Auth/GoogleButton.jsx` is on both forms. `POST /v1/auth/google` doesn't exist on the Auth Service yet, so
+   `VITE_GOOGLE_SIGN_IN` is off and a click only says so. See DEPLOYMENT.md section 2.
+7. Service workers are unregistered on boot to prevent stale builds and MIME errors.
 
 ### Admin Screens
 - A separate dashboard under `/admin`, with its own sidebar and layout (`Layouts/AdminLayout.jsx`). Keep its pages

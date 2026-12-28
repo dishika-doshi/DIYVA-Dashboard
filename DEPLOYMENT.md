@@ -13,6 +13,7 @@ environment or in `.env.production`. Missing required values make the app show a
 | `VITE_WIND_API_URL` | yes | Backend origin used for wind and purlin/girt calculations |
 | `VITE_SOCKET_URL` | recommended | Socket.IO server for live extraction/calculation updates |
 | `VITE_FILE_SERVER_URL` | recommended | Public base URL of uploaded files (keep trailing `/`) |
+| `VITE_GOOGLE_SIGN_IN` | optional | `true` switches the Google buttons on. Needs the route in section 2 |
 | `VITE_GOOGLE_CLIENT_ID` | optional | Overrides the built-in Google sign-in client IDs |
 
 Wind and purlin/girt use `https://backend-xwaz.onrender.com`. Sign-in and organizations use the
@@ -30,6 +31,18 @@ Auth Service at `https://148-113-35-251.sslip.io` (API reference: `/docs`).
 - Emails must link to `/verify-email#token=...`, `/reset-password#token=...` and
   `/invitations/accept#token=...` (`?token=` also works).
 - The engineering API must accept the Auth Service's access tokens (`/.well-known/jwks.json`).
+
+### Google sign-in (not on the Auth Service yet)
+
+The buttons are built and wait for one route. To switch them on:
+
+1. Auth Service: add `POST /v1/auth/google` with the body `{ "code", "remember_me" }` and the usual `X-CSRF-Token`.
+   Exchange the code with Google using the client secret and `redirect_uri=postmessage`. Verify the ID token (`aud`, `iss`,
+   `exp`, `email_verified`), then find or create the account and answer exactly like `POST /v1/auth/login`, refresh cookie
+   included. Don't attach Google to an existing password account unless its email address is verified.
+2. Google Cloud console: add every address the app runs on (`http://localhost:3000`, `https://dashboard.diyprefab.com`) to
+   the client's authorised JavaScript origins. The client ID and the secret on the service must belong together.
+3. Build with `VITE_GOOGLE_SIGN_IN=true`.
 
 ## 3. Hosting
 

@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 
 import { requestRegistration } from "../../Services/authApi";
 import { AuthAlert, AuthField, FormHeader, PrimaryButton, SignupStepper } from "../../Components/Auth/AuthUI";
+import GoogleButton from "../../Components/Auth/GoogleButton";
 import { fadeUp, staggerContainer } from "../../Components/Auth/authMotion";
 import { EMAIL_RE, SIGNUP_EMAIL_KEY } from "../../Components/Auth/authRules";
 
@@ -63,6 +64,7 @@ const SignUp = () => {
             Sign up
           </PrimaryButton>
         </motion.div>
+        <GoogleButton onError={setError}>Sign up with Google</GoogleButton>
       </form>
       <p className="au-below">
         Already have an account?{" "}

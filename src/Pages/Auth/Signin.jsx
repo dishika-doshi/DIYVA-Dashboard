@@ -7,6 +7,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { login } from "../../Services/authApi";
 import { readInvitation, startSession } from "../../Services/authSession";
 import { AuthAlert, AuthCheckbox, AuthField, FormHeader, PasswordToggle, PrimaryButton } from "../../Components/Auth/AuthUI";
+import GoogleButton from "../../Components/Auth/GoogleButton";
 import { fadeUp, staggerContainer } from "../../Components/Auth/authMotion";
 import { SIGNUP_EMAIL_KEY } from "../../Components/Auth/authRules";
 
@@ -91,6 +92,7 @@ const Signin = () => {
         <motion.div variants={fadeUp}>
           <PrimaryButton type="submit" icon={ArrowRight} loading={loading} loadingText="Signing in…">Sign in</PrimaryButton>
         </motion.div>
+        <GoogleButton rememberMe={rememberMe} onError={(message) => (message ? fail(message) : setError(""))}>Sign in with Google</GoogleButton>
       </form>
 
       <p className="au-below">

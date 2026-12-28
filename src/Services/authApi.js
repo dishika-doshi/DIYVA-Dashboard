@@ -96,6 +96,12 @@ export const completeRegistration = ({ setupToken, password, displayName }) =>
 /** -> { status: "signed_in" | "mfa_required", access_token, expires_in, access: "full" | "onboarding" } */
 export const login = async ({ email, password, rememberMe = false }) =>
   post("/auth/login", { email: email.trim(), password, remember_me: rememberMe }, { csrf: await csrfToken() });
+/**
+ * PROPOSED ENDPOINT: the Auth Service has no Google route yet, see DEPLOYMENT.md section 2.
+ * code: the one-time code from Google's window. Answers like login().
+ */
+export const loginWithGoogle = async ({ code, rememberMe = false }) =>
+  post("/auth/google", { code, remember_me: rememberMe }, { csrf: await csrfToken() });
 /** Swaps the single-use refresh cookie for a new one. Call through authSession.renewAccessToken only. */
 export const refreshSession = async () => post("/auth/refresh", undefined, { csrf: await csrfToken() });
 export const logout = async () => post("/auth/logout", undefined, { csrf: await csrfToken() });

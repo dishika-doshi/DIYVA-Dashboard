@@ -20,6 +20,8 @@ export const env = {
   // Wind and purlin calculations.
   windApiUrl: backendOrigin,
   windApiToken: (import.meta.env.VITE_WIND_API_TOKEN || "").trim(),
+  // Turn on once the Auth Service answers POST /v1/auth/google.
+  googleSignIn: import.meta.env.VITE_GOOGLE_SIGN_IN === "true",
   googleClientId: (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim(),
 };
 

@@ -3,9 +3,7 @@ import "./index.css";
 import App from "./App.jsx";
 import { BrowserRouter } from "react-router-dom";
 import { RecoilRoot } from "recoil";
-import { GoogleOAuthProvider } from "@react-oauth/google";
 import { Slide, ToastContainer } from "react-toastify";
-import { google_client_id } from "./Utils/constant.js";
 import { MOCK_MODE } from "./Config/env";
 import { installApiClient } from "./Services/apiClient";
 import RouteErrorBoundary from "./Components/Shared/RouteErrorBoundary.jsx";
@@ -22,7 +20,7 @@ if ("serviceWorker" in navigator) {
 const root = createRoot(document.getElementById("root"));
 
 installApiClient({ mockMode: MOCK_MODE });
-const application = (
+root.render(
   <RecoilRoot>
     <BrowserRouter>
       <RouteErrorBoundary resetKey="app">
@@ -44,12 +42,4 @@ const application = (
       />
     </BrowserRouter>
   </RecoilRoot>
-);
-
-root.render(
-  MOCK_MODE ? application : (
-    <GoogleOAuthProvider clientId={google_client_id}>
-      {application}
-    </GoogleOAuthProvider>
-  )
 );
