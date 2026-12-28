@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { Activity, BadgeCheck, BadgeIndianRupee, Building2, ChevronDown, Clock, Handshake, Mail, Phone, UserRound, Wallet } from "lucide-react";
 import { toast } from "react-toastify";
@@ -17,8 +17,9 @@ const TABS = [{ id: "partner", label: "Partners", icon: Handshake }, { id: "cust
 
 export default function Partnership() {
   const can = useCan();
-  const [type, setType] = useState("partner");
-  const [status, setStatus] = useState("all");
+  const [params] = useSearchParams(); // ?type=customer&status=pending opens that list
+  const [type, setType] = useState(params.get("type") === "customer" ? "customer" : "partner");
+  const [status, setStatus] = useState(params.get("status") === "pending" ? "pending" : "all");
   const [openId, setOpenId] = useState(null);
   const [approving, setApproving] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -46,9 +47,13 @@ export default function Partnership() {
   };
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={Handshake} title="Partnership" text="Companies that bring you work, and the customers you build for." />
-      <div className="ad-toolbar"><PageTabs tabs={TABS} active={type} onChange={switchType} layoutId="partnership-tabs" /></div>
+      <div className="ad-toolbar">
+        <PageTabs tabs={TABS} active={type} onChange={switchType} layoutId="partnership-tabs" />
+        <SearchField className="grow" value={list.search} onChange={list.setSearch} placeholder={`Search ${noun} by company`} />
+        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>{["all", "active", "verified", "pending", "suspended"].map((s) => <option key={s} value={s}>{s === "all" ? "All statuses" : sentence(s)}</option>)}</Select>
+      </div>
 
       <div className="ad-metrics" role="group" aria-label="Filter companies">
         {!c && counters.loading && <MetricsSkeleton />}
@@ -63,12 +68,8 @@ export default function Partnership() {
           </>
         )}
       </div>
+      <div className="fit-scroll">
       {counters.error && !c && <Panel><ErrorState message={counters.error} onRetry={counters.reload} /></Panel>}
-
-      <div className="ad-toolbar">
-        <SearchField className="grow" value={list.search} onChange={list.setSearch} placeholder={`Search ${noun} by company`} />
-        <Select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>{["all", "active", "verified", "pending", "suspended"].map((s) => <option key={s} value={s}>{s === "all" ? "All statuses" : sentence(s)}</option>)}</Select>
-      </div>
 
       {list.error && <Panel><ErrorState message={list.error} onRetry={list.reload} /></Panel>}
       {list.loading && !list.rows.length && [1, 2, 3, 4].map((i) => <div key={i} className="ad-skel" style={{ height: 76, borderRadius: 20 }} />)}
@@ -83,6 +84,7 @@ export default function Partnership() {
       </div>
       {!list.loading && !list.error && !list.rows.length && <Panel><Nothing icon={Building2} searching={Boolean(list.term) || status !== "all"} onClear={() => { list.setSearch(""); setStatus("all"); }} title={`No ${noun} yet`} text="Companies appear here once they register." /></Panel>}
       {list.paging && list.rows.length > 0 && <Panel flush><Pagination currentPage={list.page} totalPages={list.paging.pages} onPageChange={list.setPage} itemsPerPage={list.limit} onItemsPerPageChange={list.setLimit} totalItems={list.paging.total} showing={list.paging.showing} /></Panel>}
+      </div>
 
       <ConfirmDialog open={Boolean(approving)} tone="ok" icon={BadgeCheck} title={`Verify ${approving?.company_name}?`} confirmLabel="Verify company" loading={busy} onConfirm={approve} onCancel={() => setApproving(null)}>
         Its members get access to the platform. A verified company can&apos;t be switched off from this page.

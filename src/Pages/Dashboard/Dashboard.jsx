@@ -3,11 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { motion, animate as fmAnimate } from "framer-motion";
 import { useRecoilValue } from "recoil";
 import {
-  ArrowUpRight, ArrowRight, FileSearch, FolderOpen, ClipboardCheck, Wind, Grid3x3, AlertTriangle,
-  PauseCircle, FileCheck2, RefreshCw, Frame, Mountain, Zap, CheckCircle2,
+  ArrowRight, FileSearch, FolderOpen, ClipboardCheck, Wind, Grid3x3, AlertTriangle,
+  PauseCircle, FileCheck2, RefreshCw, CheckCircle2,
 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { userDetailsState } from "../../State/User";
+import PrefabLine from "../../Components/Dashboard/PrefabLine";
+import useIsNarrow from "../../hooks/useIsNarrow";
 import { CountUp } from "../../Components/Shared/PremiumUI";
 import { useReplayInView } from "../../hooks/useReplayInView";
 import { useActiveProject } from "../Engineering/useActiveProject";
@@ -179,7 +181,7 @@ function StatusDonut({ donut, avgProgress, statusCount }) {
 
 // Stacked bars build up outcome by outcome (completed, then in progress, then failed); legend items isolate one outcome.
 function RunsChart({ data }) {
-  // Out of view the bars sit at zero; every time the block scrolls into view they grow again, up or down.
+  // Out of view the bars sit at zero; they grow the first time the block scrolls into view.
   const { ref, inView, replay } = useReplayInView(0.35, "any");
   const [focus, setFocus] = useState(null);
   const series = [
@@ -225,7 +227,7 @@ function RunsChart({ data }) {
 
 // Pipeline: segments grow out from the left in order, so the flow reads approved -> awaiting -> processing -> failed.
 function PipelineFlow({ segments, counts, total }) {
-  // Out of view everything sits at zero; every time the block scrolls into view the flow plays again, up or down.
+  // Out of view everything sits at zero; the flow plays the first time the block scrolls into view.
   const { ref, inView, replay } = useReplayInView(0.5, "any");
   const k = inView ? `on-${replay}` : "off";
   const visible = segments.filter((s) => counts[s.key] > 0);
@@ -257,24 +259,10 @@ function PipelineFlow({ segments, counts, total }) {
   );
 }
 
-function ModuleCard({ icon: Icon, name, value, meta, to, index = 0 }) {
-  const navigate = useNavigate();
-  return (
-    <motion.button {...reveal} custom={index} type="button" className="mod-card" onClick={() => navigate(to)} aria-label={`${name}: ${value}. Open ${name}`}>
-      <ArrowUpRight size={18} className="mod-go" />
-      <span className="mod-icon"><Icon size={22} /></span>
-      <div>
-        <div className="mod-num dash-display"><CountUp value={value} /></div>
-        <div className="mod-name" style={{ marginTop: 8 }}>{name}</div>
-        <div className="mod-meta">{meta}</div>
-      </div>
-    </motion.button>
-  );
-}
-
 export default function Dashboard() {
   const navigate = useNavigate();
   const user = useRecoilValue(userDetailsState);
+  const stacked = useIsNarrow(1240);
   const { select } = useActiveProject();
   const { loading, error, data, reload } = useDashboardData();
   const fullName = [user?.first_name, user?.last_name].map((v) => (v || "").trim()).filter(Boolean).join(" ") || "there";
@@ -289,6 +277,14 @@ export default function Dashboard() {
       { name: "Purlin & girt", ...data.runs.purlin },
       { name: "Design sheets", ...data.runs.des },
     ],
+    [data]
+  );
+
+  // Unfinished projects stand along the production line, as far as they are complete.
+  const line = useMemo(
+    () => (data?.projects || []).filter((p) => String(p.status).toLowerCase() !== "completed").map((p) => (
+      { id: p.project_id, title: p.project_name, done: Math.max(0, Math.min(100, Math.round(Number(p.completion_percentage) || 0))), to: `/projects/${p.project_id}` }
+    )),
     [data]
   );
 
@@ -313,8 +309,8 @@ export default function Dashboard() {
   if (loading || !data) {
     return (
       <div className="dash-page dash-grid" aria-busy="true" aria-label="Loading dashboard">
-        <div className="skeleton" style={{ height: 290, borderRadius: 28 }} />
-        <div className="dash-grid dash-modules">{[1, 2, 3, 4, 5].map((i) => <div key={i} className="skeleton dash-skel" />)}</div>
+        <div className="skeleton" style={{ height: 395, borderRadius: 32 }} />
+        <div className="skeleton" style={{ height: 170, borderRadius: 24 }} />
         <div className="dash-grid dash-row-split"><div className="skeleton" style={{ height: 380, borderRadius: 24 }} /><div className="skeleton" style={{ height: 380, borderRadius: 24 }} /></div>
       </div>
     );
@@ -329,6 +325,13 @@ export default function Dashboard() {
     .filter((p) => String(p.status).toLowerCase() === "active" && (Number(p.completion_percentage) || 0) < 100)
     .sort((a, b) => (Number(b.completion_percentage) || 0) - (Number(a.completion_percentage) || 0))
     .slice(0, 3);
+  const stops = [
+    { icon: FolderOpen, name: "Projects", value: projects.length, meta: `${statusCount.active} active`, to: "/projects" },
+    { icon: FileSearch, name: "Extraction", value: docTotal, meta: `${pending} to verify`, to: "/extraction" },
+    { icon: ClipboardCheck, name: "QRF", value: qrfReady, meta: "ready to calculate", to: "/qrf" },
+    { icon: Wind, name: "Wind Screen", value: counts.wind, meta: `${runs.wind.completed} done, ${runs.wind.failed} failed`, to: "/wind-screen" },
+    { icon: Grid3x3, name: "Purlin & Girt", value: designTotal, meta: `${plural(counts.purlin, "design")}, ${plural(counts.des, "sheet")}`, to: "/purlin-girt" },
+  ];
   const docSegments = [
     { key: "approved", label: "Approved", color: "var(--c-ok)" },
     { key: "pending", label: "Awaiting verification", color: "var(--c-warn)" },
@@ -338,83 +341,65 @@ export default function Dashboard() {
 
   return (
     <div className="dash-page dash-grid">
-      {/* Hero: the one big action */}
-      <div className="dash-grid dash-row-hero">
-        <motion.section {...reveal} className="dash-hero" aria-labelledby="dash-hello">
-          <span className="dash-rivets" aria-hidden="true"><i /><i /><i /></span>
-          <div>
-            <span className="dash-eyebrow"><i aria-hidden="true" />Engineering overview</span>
-            <h1 id="dash-hello" className="dash-display">
-              <span className="dash-greet">{greeting()},</span>
-              <span className="dash-name">{fullName}</span>
-            </h1>
-            <p>
-              {plural(projects.length, "project")} in the pipeline, {statusCount.active} active.{" "}
-              {pending > 0
-                ? `${plural(pending, "document")} ${pending === 1 ? "is" : "are"} waiting for your verification.`
-                : "Nothing is waiting for verification."}
-            </p>
-          </div>
+      <motion.section {...reveal} className="dash-hero" aria-labelledby="dash-hello">
+        <PrefabLine projects={line} stacked={stacked} />
+        {line.length > 0 && <span className="dash-line-hint">Your projects on the line, from design to dispatch, by how complete they are</span>}
+        <div className="dash-hero-copy">
+          <h1 id="dash-hello">
+            <span className="dash-greet">{greeting()},</span>
+            <span className="dash-name">{fullName}</span>
+          </h1>
+          <p>
+            {plural(projects.length, "project")} in the pipeline, {statusCount.active} active.{" "}
+            {pending > 0
+              ? `${plural(pending, "document")} ${pending === 1 ? "is" : "are"} waiting for your verification.`
+              : "Nothing is waiting for verification."}
+          </p>
           <div className="dash-hero-actions">
-            <button type="button" className="btn-brass" onClick={() => navigate("/extraction")}>
-              <FileSearch size={20} /> Extract a file
-            </button>
-            <button type="button" className="btn-line" onClick={() => navigate("/projects")}>
-              View projects <ArrowRight size={16} />
-            </button>
+            <button type="button" className="btn-brass" onClick={() => navigate("/extraction")}><FileSearch size={19} /> Extract a file</button>
+            <button type="button" className="btn-line" onClick={() => navigate("/projects")}>View projects <ArrowRight size={16} /></button>
           </div>
-        </motion.section>
-
-        <Panel
-          title="Needs your attention"
-          subtitle={attention.length ? `${plural(attention.length, "item")} to look at` : "You're all caught up"}
-        >
-          {attention.length === 0 ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--text-2)", fontSize: 14 }}>
-              <CheckCircle2 size={22} style={{ color: "var(--ok)" }} /> No documents to verify, no failures, no projects on hold.
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {attention.slice(0, 3).map((a, i) => {
-                const Icon = a.kind === "review" ? FileCheck2 : a.kind === "hold" ? PauseCircle : AlertTriangle;
-                return (
-                  <button
-                    key={`${a.kind}-${i}`} type="button" className="attn-item"
-                    onClick={() => { if (a.kind !== "hold") select(a.project); navigate(a.to); }}
-                  >
-                    <span className={`attn-dot ${a.tone}`}><Icon size={18} /></span>
-                    <span style={{ minWidth: 0, flex: 1 }}>
-                      <span style={{ display: "block", fontWeight: 700, fontSize: 14, color: "var(--text)" }}>{a.title}</span>
-                      <span style={{ display: "block", fontSize: 12.5, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.meta}</span>
-                    </span>
-                    <ArrowRight size={16} style={{ color: "var(--text-3)", flexShrink: 0 }} />
-                  </button>
-                );
-              })}
-              {attention.length > 3 && (
-                <p className="panel-sub" style={{ margin: "2px 2px 0" }}>and {attention.length - 3} more in Extraction and Projects</p>
-              )}
-            </div>
-          )}
-        </Panel>
-      </div>
-
-      {/* One card per workspace page */}
-      <div>
-        <div className="dash-grid dash-modules">
-          <ModuleCard icon={FolderOpen} name="Projects" index={0} value={projects.length} meta={`${statusCount.active} active · ${avgProgress}% average progress`} to="/projects" />
-          <ModuleCard icon={FileSearch} name="Extraction" index={1} value={docTotal} meta={`${pending} awaiting verification`} to="/extraction" />
-          <ModuleCard icon={ClipboardCheck} name="QRF Frontend" index={2} value={qrfReady} meta="approved, ready to calculate" to="/qrf" />
-          <ModuleCard icon={Wind} name="Wind Screen" index={3} value={counts.wind} meta={`${runs.wind.completed} completed · ${runs.wind.failed} failed`} to="/wind-screen" />
-          <ModuleCard icon={Grid3x3} name="Purlin & Girt" index={4} value={designTotal} meta={`${counts.purlin} designs · ${counts.des} design sheets`} to="/purlin-girt" />
         </div>
-        <motion.div {...reveal} custom={5} className="soon-row">
-          Coming next:
-          <span className="soon-chip"><Frame size={14} /> Main Frame</span>
-          <span className="soon-chip"><Mountain size={14} /> Elevations</span>
-          <span className="soon-chip"><Zap size={14} /> Seismic Loads</span>
-        </motion.div>
-      </div>
+        <div className="dash-strip">
+          {stops.map(({ icon: Icon, name, value, meta, to }, i) => (
+            <motion.div key={name} initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE, delay: 0.45 + i * 0.08 }}>
+              <button type="button" className="dash-stop" onClick={() => navigate(to)} aria-label={`${name}: ${value}, ${meta}`}>
+                <Icon size={23} /><b><CountUp value={value} /></b><span>{name}<small>{meta}</small></span>
+              </button>
+            </motion.div>
+          ))}
+        </div>
+      </motion.section>
+
+      <Panel
+        title="Needs your attention"
+        subtitle={attention.length ? `${plural(attention.length, "item")} to look at${attention.length > 3 ? ", the first 3 shown here" : ""}` : "You're all caught up"}
+      >
+        {attention.length === 0 ? (
+          <div style={{ display: "flex", alignItems: "center", gap: 12, color: "var(--text-2)", fontSize: 14 }}>
+            <CheckCircle2 size={22} style={{ color: "var(--ok)" }} /> No documents to verify, no failures, no projects on hold.
+          </div>
+        ) : (
+          <div className="attn-list">
+            {attention.slice(0, 3).map((a, i) => {
+              const Icon = a.kind === "review" ? FileCheck2 : a.kind === "hold" ? PauseCircle : AlertTriangle;
+              return (
+                <button
+                  key={`${a.kind}-${i}`} type="button" className="attn-item"
+                  onClick={() => { if (a.kind !== "hold") select(a.project); navigate(a.to); }}
+                >
+                  <span className={`attn-dot ${a.tone}`}><Icon size={18} /></span>
+                  <span style={{ minWidth: 0, flex: 1 }}>
+                    <span style={{ display: "block", fontWeight: 700, fontSize: 14, color: "var(--text)" }}>{a.title}</span>
+                    <span style={{ display: "block", fontSize: 12.5, color: "var(--text-3)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.meta}</span>
+                  </span>
+                  <ArrowRight size={16} style={{ color: "var(--text-3)", flexShrink: 0 }} />
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </Panel>
 
       <div className="dash-grid dash-row-split">
         <Panel

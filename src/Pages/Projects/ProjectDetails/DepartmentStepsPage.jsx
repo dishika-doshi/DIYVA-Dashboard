@@ -1,5 +1,6 @@
+import PageBar from "../../../Components/Shared/PageBar";
 import React, { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
     ListTodo,
@@ -12,7 +13,6 @@ import {
     X,
     Users,
     Menu,
-    ChevronLeft,
     MessageSquare,
 } from "lucide-react";
 import { backendUrl } from "../../../Utils/constant";
@@ -215,43 +215,8 @@ const DepartmentStepsPage = () => {
     }
 
     return (
-        <div className="tw-h-full tw-flex tw-flex-col tw-bg-gray-50">
-            {/* Header */}
-            <header className="tw-mb-4 sm:tw-mb-6 tw-flex-shrink-0 tw-bg-white tw-p-4 sm:tw-p-6 tw-shadow-sm">
-                {/* Breadcrumb Navigation - Hide on very small screens */}
-                <nav aria-label="Breadcrumb" className="tw-text-xs sm:tw-text-sm tw-text-gray-500 tw-mb-3 sm:tw-mb-4 tw-hidden sm:tw-block tw-overflow-x-auto tw-whitespace-nowrap">
-                    <Link to="/projects" className="hover:tw-underline">
-                        Projects
-                    </Link>
-                    <span className="tw-mx-2">/</span>
-                    <Link to={`/projects/${projectId}`} className="hover:tw-underline">
-                        {projectData?.project_name}
-                    </Link>
-                    <span className="tw-mx-2">/</span>
-                    <span className="tw-font-medium tw-text-gray-700">
-                        {department?.dept_name}
-                    </span>
-                </nav>
-
-                {/* Header with back button on mobile */}
-                <div className="tw-flex tw-justify-between tw-items-start sm:tw-items-center tw-gap-4">
-                    <button
-                        onClick={() => navigate(-1)}
-                        className="tw-p-2 tw-text-gray-600 hover:tw-bg-gray-100 tw-rounded-lg sm:tw-hidden tw-flex-shrink-0"
-                        aria-label="Go back"
-                    >
-                        <ChevronLeft className="tw-h-5 tw-w-5" />
-                    </button>
-                    <div className="tw-min-w-0 tw-flex-1">
-                        <h1 className="tw-text-lg sm:tw-text-2xl tw-font-bold tw-text-gray-900 tw-truncate">
-                            {department?.dept_name}
-                        </h1>
-                        <p className="tw-text-xs sm:tw-text-sm tw-text-gray-500 tw-mt-1 tw-line-clamp-1">
-                            {department?.dept_description}
-                        </p>
-                    </div>
-                </div>
-            </header>
+        <div className="fit-page">
+            <PageBar icon={ListTodo} title={department?.dept_name} text={[projectData?.project_name, department?.dept_description].filter(Boolean).join(" · ")} onBack={() => navigate(`/projects/${projectId}`)} />
 
             {/* Mobile Tab Navigation - Show only on mobile */}
             <div className="md:tw-hidden tw-bg-white tw-border-b tw-border-gray-200 tw-flex tw-flex-shrink-0">

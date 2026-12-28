@@ -11,13 +11,12 @@ import { Link, useNavigate } from "react-router-dom";
 import { completeRegistration, resendVerification, verifyEmail } from "../../Services/authApi";
 import { extractToken } from "../../Services/organizationAccess";
 import {
-  AuthAlert, AuthCheckbox, AuthField, FormHeader, IconBadge, PasswordMeter, PasswordToggle, PrimaryButton, SignupStepper,
+  AuthAlert, AuthCheckbox, AuthField, FieldMessage, FormHeader, IconBadge, PasswordMeter, PasswordToggle, PrimaryButton, SignupStepper,
 } from "../../Components/Auth/AuthUI";
 import { fadeUp, staggerContainer } from "../../Components/Auth/authMotion";
 import { EMAIL_RE, MIN_PASSWORD, SIGNUP_EMAIL_KEY, isDeadToken, takeTokenFromUrl } from "../../Components/Auth/authRules";
 
 const RESEND_SECONDS = 60;
-const linkClass = "tw-font-semibold tw-text-[#0072ff] hover:tw-underline disabled:tw-cursor-not-allowed disabled:tw-text-slate-400 disabled:tw-no-underline";
 
 const VerifyEmail = () => {
   const navigate = useNavigate();
@@ -113,10 +112,10 @@ const VerifyEmail = () => {
       <motion.div key="setup" variants={staggerContainer} initial="hidden" animate="show">
         <SignupStepper current={3} />
         <FormHeader title="Complete your profile" subtitle="Tell us your name and choose a password to finish." />
-        <form onSubmit={finish} noValidate className="tw-space-y-4">
+        <form onSubmit={finish} noValidate className="tw-space-y-5">
           <AuthAlert tone="success" icon={CheckCircle2} message={knownEmail ? `Email verified — ${knownEmail}` : "Email verified"} />
           <AuthAlert message={error} />
-          <motion.div variants={fadeUp} className="tw-grid tw-grid-cols-1 tw-gap-4 sm:tw-grid-cols-2">
+          <motion.div variants={fadeUp} className="tw-grid tw-grid-cols-1 tw-gap-5 sm:tw-grid-cols-2">
             <AuthField id="first" label="First name" autoComplete="given-name" autoFocus maxLength={120} value={form.first} onChange={set("first")} error={show("first")} required />
             <AuthField id="last" label="Last name" autoComplete="family-name" maxLength={120} value={form.last} onChange={set("last")} error={show("last")} required />
           </motion.div>
@@ -138,7 +137,7 @@ const VerifyEmail = () => {
             <AuthCheckbox id="agreed" checked={form.agreed} onChange={() => setForm((f) => ({ ...f, agreed: !f.agreed }))}>
               I agree to the Terms of Service and Privacy Policy
             </AuthCheckbox>
-            {show("agreed") && <p className="tw-mt-1.5 tw-text-xs tw-font-medium tw-text-rose-600">{problems.agreed}</p>}
+            <FieldMessage>{show("agreed")}</FieldMessage>
           </motion.div>
           <PrimaryButton type="submit" icon={ArrowRight} loading={busy} loadingText="Finishing…">Finish setup</PrimaryButton>
         </form>
@@ -152,7 +151,7 @@ const VerifyEmail = () => {
         <SignupStepper current={2} />
         <IconBadge icon={MailCheck} />
         <FormHeader title="Verify your email" subtitle="Confirm that this is your address to continue." />
-        <div className="tw-space-y-4">
+        <div className="tw-space-y-5">
           <AuthAlert message={error} />
           <PrimaryButton type="button" icon={ArrowRight} loading={busy} loadingText="Verifying…" onClick={() => verify(linkToken)}>
             Verify email
@@ -169,10 +168,10 @@ const VerifyEmail = () => {
       <FormHeader
         title="Check your email"
         subtitle={knownEmail
-          ? <>We sent a verification email to <b className="tw-break-all tw-font-semibold tw-text-slate-700">{knownEmail}</b>. Open the link in it, or paste it below.</>
+          ? <>We sent a verification email to <b>{knownEmail}</b>. Open the link in it, or paste it below.</>
           : "Open the link in your verification email, or paste it below."}
       />
-      <form onSubmit={(e) => { e.preventDefault(); verify(extractToken(code)); }} noValidate className="tw-space-y-4">
+      <form onSubmit={(e) => { e.preventDefault(); verify(extractToken(code)); }} noValidate className="tw-space-y-5">
         <AuthAlert message={error} />
         <AuthAlert tone="success" icon={CheckCircle2} message={notice} />
         {!knownEmail && (
@@ -184,13 +183,13 @@ const VerifyEmail = () => {
         />
         <PrimaryButton type="submit" loading={busy} loadingText="Verifying…">Verify email</PrimaryButton>
       </form>
-      <p className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
+      <p className="au-below">
         Didn&apos;t get it?{" "}
-        <button type="button" onClick={resend} disabled={cooldown > 0 || resending} className={linkClass}>
+        <button type="button" onClick={resend} disabled={cooldown > 0 || resending} className="au-link">
           {resending ? "Sending…" : cooldown > 0 ? `Resend in ${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, "0")}` : "Resend email"}
         </button>
-        <span className="tw-mx-2 tw-text-slate-300">·</span>
-        <Link to="/auth/signup" className={linkClass}>Change address</Link>
+        <i>·</i>
+        <Link to="/auth/signup" className="au-link">Change address</Link>
       </p>
     </motion.div>
   );

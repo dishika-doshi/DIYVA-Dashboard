@@ -24,7 +24,7 @@ export default function DepartmentDetails() {
   const department = data.dept_details;
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <Breadcrumbs items={[{ label: "Departments", to: "/admin/departments" }, { label: department.dept_name }]} />
       <PageHead icon={Building2} title={department.dept_name} text={department.dept_description || "No description"}>
         {can("updateDepartment") && <button type="button" className="ad-glass" onClick={() => setEditing(true)}><Pencil size={16} /> Edit</button>}
@@ -33,9 +33,11 @@ export default function DepartmentDetails() {
         <PageTabs tabs={TABS} active={tab} onChange={setTab} layoutId="department-detail-tabs" />
         <div className="ad-tags">{(department.tags || []).map((t) => <span key={t} className="dx-chip dx-chip-muted">{t}</span>)}</div>
       </div>
+      <div className="fit-scroll">
       {tab === "audits"
         ? <AuditTrail load={() => listStageAudits(departmentId)} deps={[departmentId]} nameOf={(a) => a.stage_name || "a stage"} noun="stage" />
         : <Stages departmentId={departmentId} saved={data.stages} reload={reload} />}
+      </div>
       <DepartmentEditor open={editing} department={department} onClose={() => setEditing(false)} onSaved={reload} />
     </div>
   );

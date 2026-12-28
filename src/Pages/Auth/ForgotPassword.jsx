@@ -7,7 +7,7 @@ import { ArrowLeft, Inbox, Mail, RefreshCw, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { requestPasswordReset } from "../../Services/authApi";
-import { AuthAlert, AuthField, FormHeader, GhostButton, PrimaryButton } from "../../Components/Auth/AuthUI";
+import { AuthAlert, AuthField, FormHeader, GhostButton, IconBadge, PrimaryButton } from "../../Components/Auth/AuthUI";
 import { EASE, fadeUp } from "../../Components/Auth/authMotion";
 
 const RESEND_COOLDOWN = 30;
@@ -91,10 +91,10 @@ const ForgotPassword = () => {
           initial="hidden"
           animate="show"
           exit="exit"
-          className="tw-space-y-4"
+          className="tw-space-y-5"
         >
           {stage === "email" && (
-            <form onSubmit={handleSubmit} noValidate className="tw-space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="tw-space-y-5">
               <motion.div variants={fadeUp}>
                 <AuthAlert message={error} />
               </motion.div>
@@ -129,14 +129,12 @@ const ForgotPassword = () => {
 
           {stage === "sent" && (
             <>
-              <motion.div variants={fadeUp} className="tw-flex tw-flex-col tw-items-center tw-text-center">
-                <div className="tw-mb-3 tw-flex tw-h-14 tw-w-14 tw-items-center tw-justify-center tw-rounded-full tw-bg-blue-50 tw-text-[#0072ff]">
-                  <Inbox size={26} />
-                </div>
-                <p className="tw-text-sm tw-leading-relaxed tw-text-slate-600">
-                  If <b className="tw-break-all tw-text-slate-900">{trimmed}</b> can be recovered, we've sent a reset link to it.
+              <motion.div variants={fadeUp}>
+                <IconBadge icon={Inbox} />
+                <p className="au-note">
+                  If <b>{trimmed}</b> can be recovered, we've sent a reset link to it.
                 </p>
-                <p className="tw-mt-2 tw-text-xs tw-text-slate-400">
+                <p className="au-note tw-pt-2">
                   The link works for 30 minutes and only once. Can't see it? Check your spam folder.
                 </p>
               </motion.div>
@@ -152,7 +150,6 @@ const ForgotPassword = () => {
                   icon={cooldown > 0 ? undefined : RefreshCw}
                   onClick={() => send({ resend: true })}
                   disabled={cooldown > 0 || sending}
-                  className="disabled:tw-cursor-not-allowed disabled:tw-opacity-60"
                 >
                   {sending ? "Sending…" : cooldown > 0 ? `Resend in ${cooldown}s` : "Resend email"}
                 </GhostButton>
@@ -165,9 +162,9 @@ const ForgotPassword = () => {
         </motion.div>
       </AnimatePresence>
 
-      <p className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
+      <p className="au-below">
         Remembered it?{" "}
-        <Link to="/auth/signin" className="tw-font-semibold tw-text-[#0072ff] hover:tw-text-[#005fd6] hover:tw-underline">
+        <Link to="/auth/signin" className="au-link">
           Back to sign in
         </Link>
       </p>

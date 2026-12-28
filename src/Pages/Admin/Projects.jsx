@@ -31,7 +31,7 @@ export default function Projects() {
   const list = usePagedList(listProjects);
   const { sorted, sort, toggle } = useSort(list.rows, SORTS, { key: "created", direction: "desc" });
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={FolderKanban} title="Projects" text="Every project, its departments and the steps left to finish." />
       <div className="ad-toolbar">
         <SearchField className="grow" value={list.search} onChange={list.setSearch} placeholder="Search by project, client or partner" />

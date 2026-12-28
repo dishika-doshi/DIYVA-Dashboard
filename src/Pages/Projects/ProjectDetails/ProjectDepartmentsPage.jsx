@@ -1,12 +1,12 @@
+import PageBar from "../../../Components/Shared/PageBar";
 import React, { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import {
-    Folder,
+    FolderKanban,
     Clock,
     CheckCircle,
     AlertCircle,
     Pause,
-    ChevronRight,
 } from "lucide-react";
 import { useRecoilValue } from "recoil";
 import { userAccountState, userIdState } from "../../../State/User";
@@ -119,39 +119,20 @@ const ProjectDepartmentsPage = () => {
     }
 
     return (
-        <div className="tw-bg-gray-50 tw-min-h-screen tw-p-4 md:tw-p-6 lg:tw-p-8">
-            {/* Header */}
-            <header className="tw-mb-6 md:tw-mb-8">
-                <nav className="tw-flex tw-items-center tw-text-sm tw-text-gray-500 tw-mb-4">
-                    <Link
-                        to="/projects"
-                        className="hover:tw-text-blue-600 hover:tw-underline tw-transition-colors"
-                    >
-                        Projects
-                    </Link>
-                    <ChevronRight className="tw-w-4 tw-h-4 tw-mx-2" />
-                    <span className="tw-font-medium tw-text-gray-700 tw-truncate">
-                        {projectData?.project_name}
-                    </span>
-                </nav>
-
-                <h1 className="tw-text-xl md:tw-text-2xl lg:tw-text-3xl tw-font-bold tw-text-gray-900">
-                    {projectData?.project_name}
-                </h1>
-            </header>
+        <div className="fit-page">
+            <PageBar icon={FolderKanban} title={projectData?.project_name} text={projectData?.client_company_name} onBack={() => navigate("/projects")} />
 
             {/* Table */}
-            <div className="tw-bg-white tw-shadow tw-rounded-xl tw-overflow-hidden">
-                <div className="tw-overflow-x-auto">
+            <div className="dx-card fit-table dx-scroll">
                     <table className="tw-min-w-full tw-text-sm">
-                        <thead className="tw-bg-gray-50">
+                        <thead>
                             <tr>
-                                <th className="tw-px-3 tw-py-3">Department</th>
-                                <th className="tw-px-3 tw-py-3">Description</th>
-                                <th className="tw-px-3 tw-py-3">Progress</th>
-                                <th className="tw-px-3 tw-py-3">Stages</th>
-                                <th className="tw-px-3 tw-py-3">Access</th>
-                                <th className="tw-px-3 tw-py-3">Status</th>
+                                <th scope="col">Department</th>
+                                <th scope="col">Description</th>
+                                <th scope="col">Progress</th>
+                                <th scope="col">Stages</th>
+                                <th scope="col">Access</th>
+                                <th scope="col">Status</th>
                             </tr>
                         </thead>
 
@@ -236,7 +217,6 @@ const ProjectDepartmentsPage = () => {
                             })}
                         </tbody>
                     </table>
-                </div>
             </div>
         </div>
     );

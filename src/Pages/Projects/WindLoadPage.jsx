@@ -1,5 +1,6 @@
+import PageBar from "../../Components/Shared/PageBar";
 import React, { useEffect, useRef, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useRecoilValue } from "recoil";
 import { socketState } from "../../State/Socket";
 import html2canvas from "html2canvas";
@@ -10,7 +11,6 @@ import { toast } from "react-toastify";
 import TerrainAnalysis from "../../Components/projects/TerrainAnalysis";
 import TerrainRationalePanel from "../../Components/projects/TerrainRationalePanel";
 import {
-    ChevronLeft,
     Wind,
     MapPin,
     Building2,
@@ -290,38 +290,12 @@ const WindLoadPage = () => {
     );
 
     return (
-        <div className="tw-min-h-screen tw-bg-gray-50">
-            {/* Header */}
-            <header className="tw-bg-white tw-border-b tw-border-gray-200 tw-px-4 tw-py-3 tw-sticky tw-top-0 tw-z-10">
-                <div className="tw-flex tw-items-center tw-gap-3">
-                    <button
-                        onClick={() => navigate(-1)}
-                        className="tw-p-2 tw-text-gray-600 hover:tw-bg-gray-100 tw-rounded-lg"
-                    >
-                        <ChevronLeft size={20} />
-                    </button>
-                    <div className="tw-flex-1">
-                        <nav className="tw-text-xs tw-text-gray-500 tw-mb-0.5">
-                            <Link to="/projects" className="hover:tw-underline">Projects</Link>
-                            <span className="tw-mx-1">/</span>
-                            <span>BOQ Calculation</span>
-                        </nav>
-                        <h1 className="tw-text-lg tw-font-bold tw-text-gray-900 tw-flex tw-items-center tw-gap-2">
-                            <Wind size={22} className="tw-text-blue-600" />
-                            Wind Load Calculation
-                            <StatusBadge status={overallStatus || "pending"} />
-                        </h1>
-                        {isWindFailed && isOverallRunning && (
-                            <span className="tw-text-xs tw-text-amber-600 tw-bg-amber-50 tw-px-2 tw-py-0.5 tw-rounded-full tw-font-medium">
-                                wind section failed — workflow continuing
-                            </span>
-                        )}
-                    </div>
-                    <div className="tw-text-xs tw-text-gray-500 tw-hidden sm:tw-block tw-font-mono">
-                        Run ID: {runId}
-                    </div>
-                </div>
-            </header>
+        <div className="fit-page">
+            <PageBar icon={Wind} title="Wind Load Calculation" text={`Run ID: ${runId}`} onBack={() => navigate(-1)}>
+                {isWindFailed && isOverallRunning && <span className="dx-chip dx-chip-warn">Wind section failed, workflow continuing</span>}
+                <StatusBadge status={overallStatus || "pending"} />
+            </PageBar>
+            <div className="fit-scroll">
 
             <div className="tw-p-4 md:tw-p-6 tw-max-w-6xl tw-mx-auto tw-space-y-6">
                 {/* Overall Progress */}
@@ -1124,6 +1098,7 @@ const WindLoadPage = () => {
                         </Card>
                     </>
                 )}
+            </div>
             </div>
         </div>
     );

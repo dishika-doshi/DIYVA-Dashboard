@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useRecoilValue } from "recoil";
 import { CheckCircle2, CircleDot, Clock, EyeOff, Inbox, MessageSquareWarning, Plus, Settings2 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -26,7 +27,8 @@ export default function Grievance() {
   const people = useRecoilValue(extractBasicEmployeeListAtom);
   const companyId = user?.company_id || currentOrganization().id;
   const { data, loading, error, reload } = useAsync(() => listGrievances(companyId), [companyId]);
-  const [filter, setFilter] = useState("all");
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState(STATUS[params.get("status")] ? params.get("status") : "all");
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState(null);
@@ -48,7 +50,7 @@ export default function Grievance() {
   ];
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={MessageSquareWarning} title="Grievances" text="Concerns raised by the team, from first report to closure.">
         <button type="button" className="ad-brass" onClick={() => setAdding(true)}><Plus size={17} /> New grievance</button>
       </PageHead>

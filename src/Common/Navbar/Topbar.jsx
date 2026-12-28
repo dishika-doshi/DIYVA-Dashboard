@@ -17,7 +17,7 @@ const initialsOf = (u) => {
 };
 
 /** Full-width top bar: logo, sidebar toggle, current section, theme switch and profile menu. */
-export default function Topbar({ area, isMobile, collapsed, onToggleSidebar }) {
+export default function Topbar({ area, tools, isMobile, collapsed, onToggleSidebar }) {
   const user = useRecoilValue(userDetailsState);
   const location = useLocation();
   const navigate = useNavigate();
@@ -72,7 +72,7 @@ export default function Topbar({ area, isMobile, collapsed, onToggleSidebar }) {
 
       <div style={{ flex: 1 }} />
 
-      {area.tools}
+      {tools}
 
       <button
         type="button" className="icon-btn" onClick={() => setPreference(dark ? "light" : "dark")}

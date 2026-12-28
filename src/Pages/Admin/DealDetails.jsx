@@ -69,13 +69,14 @@ export default function DealDetails() {
   });
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <Breadcrumbs items={[{ label: "Deals", to: "/admin/deals" }, { label: deal.deal_name }]} />
       <PageHead icon={BadgeIndianRupee} title={deal.deal_name} text={`${deal.deal_company_name || "No company"} · added ${shortDate(deal.created_at)}`}>
         {deal.project_id && <Link to={`/admin/projects/${deal.project_id}`} className="ad-glass"><FolderKanban size={16} /> Open project</Link>}
         {canEdit && <button type="button" className="ad-brass" onClick={() => setEditing(true)}><Pencil size={16} /> Edit deal</button>}
       </PageHead>
 
+      <div className="fit-scroll">
       <Panel index={1} title={stageLabel(deal)} text={canEdit ? "Choose a stage to move this deal." : "Current stage"} action={outcome === "won" ? <span className="dx-chip dx-chip-ok" style={{ position: "relative" }}><PartyPopper size={13} /> Won<Burst active={celebrate} /></span> : outcome === "lost" ? <span className="dx-chip dx-chip-bad">Lost</span> : null}>
         <div className="ad-pipe" role="group" aria-label="Deal stages">
           {stages.map((s, i) => (
@@ -114,6 +115,7 @@ export default function DealDetails() {
             </Panel>
           )}
         </div>
+      </div>
       </div>
 
       <ConfirmDialog open={Boolean(target)} tone="alert" icon={ArrowLeftRight} title={`Move to ${target?.label}?`} confirmLabel="Move deal" loading={saving} onConfirm={moveStage} onCancel={() => setTarget(null)}>

@@ -8,9 +8,10 @@
 .ob-root :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .ob-top { display: flex; align-items: center; gap: 14px; height: 58px; padding: 0 28px; background: var(--nav-bg); border-bottom: 1px solid var(--line); }
-.ob-brand { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
-.ob-brand span { color: var(--brand); }
-.ob-top-label { padding-left: 14px; border-left: 1px solid var(--line-strong); font-size: 13px; color: var(--text-2); }
+.ob-brand img { display: block; height: 46px; width: auto; }
+.ob-brand .logo-dark-theme { display: none; }
+html.dark .ob-brand .logo-light-theme { display: none; }
+html.dark .ob-brand .logo-dark-theme { display: block; }
 .ob-user { margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 0; line-height: 1.25; }
 .ob-user b, .ob-user small { display: block; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ob-user b { font-size: 13px; }
@@ -137,7 +138,7 @@
 }
 @media (max-width: 560px) {
   .ob-top { padding: 0 16px; }
-  .ob-top-label, .ob-user small { display: none; }
+  .ob-user small { display: none; }
   .ob-card { padding: 22px 18px; }
   .ob-hero .ob-title { font-size: 27px; }
   .ob-option { padding: 22px 18px; }

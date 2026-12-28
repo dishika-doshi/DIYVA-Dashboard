@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { LogOut } from "lucide-react";
 
 import { OrgAvatar } from "../Components/Onboarding/OnboardingUI";
+import wordmarkDark from "../assets/brand/wordmark-dark.png";
+import wordmarkLight from "../assets/brand/wordmark-light.png";
 import "../Styles/theme.css";
 import "../Styles/onboarding.css";
 
@@ -10,8 +12,10 @@ export default function OnboardingLayout({ user, onSignOut, viewKey, children })
   return (
     <div className="ob-root">
       <header className="ob-top">
-        <span className="ob-brand">DIY<span>Prefab</span></span>
-        <span className="ob-top-label">Admin Console</span>
+        <span className="ob-brand">
+          <img className="logo-light-theme" src={wordmarkDark} alt="DIY Prefab" />
+          <img className="logo-dark-theme" src={wordmarkLight} alt="" aria-hidden="true" />
+        </span>
         <div className="ob-user">
           {user && (
             <>

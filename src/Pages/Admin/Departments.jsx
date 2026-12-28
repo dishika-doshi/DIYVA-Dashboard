@@ -50,7 +50,7 @@ export default function Departments() {
   };
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={Building2} title="Departments" text="Teams and the process each one follows on a project.">
         {can("createDepartment") && <button type="button" className="ad-brass" onClick={() => setEditor({ open: true, department: null })}><Plus size={17} /> Add department</button>}
       </PageHead>
@@ -69,6 +69,7 @@ export default function Departments() {
         )}
       </div>
 
+      <div className="fit-scroll">
       {tab === "audits" ? <AuditTrail load={listDepartmentAudits} nameOf={(a) => a.department_name} noun="department" /> : (
         <>
           {error && <Panel><ErrorState message={error} onRetry={reload} /></Panel>}
@@ -103,6 +104,7 @@ export default function Departments() {
           {data && !loading && !shown.length && <Panel><Nothing icon={Building2} searching={Boolean(q)} onClear={() => setSearch("")} title={archived ? "Nothing archived" : "No departments yet"} text={archived ? "Archived departments appear here and can be restored." : "Add a department to define its process."} /></Panel>}
         </>
       )}
+      </div>
 
       <DepartmentEditor {...editor} onClose={() => setEditor((e) => ({ ...e, open: false }))} onSaved={reload} />
       <ConfirmDialog open={Boolean(moving)} tone={archived ? "ok" : "warn"} title={`${archived ? "Restore" : "Archive"} ${moving?.dept_name}?`} confirmLabel={archived ? "Restore" : "Archive"} loading={busy} onConfirm={move} onCancel={() => setMoving(null)}>

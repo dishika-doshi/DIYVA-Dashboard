@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Navigate, useParams, useNavigate } from "react-router-dom";
 import { useRecoilState } from "recoil";
 import { FileSearch, FolderOpen } from "lucide-react";
+import PageBar from "../../Components/Shared/PageBar";
 import ProcessFiles from "../../Components/projects/ProcessFiles";
 import DocumentUploader from "../../Components/FileUploader/DocumentUploader";
 import SummaryDrawer from "../../Components/Shared/SummaryDrawer";
@@ -42,17 +43,12 @@ export default function ExtractionPage() {
   };
 
   return (
-    <div className="extraction-page">
-      <div className="page-hero extraction-head">
-        <span className="ph-tile"><FileSearch size={22} /></span>
-        <div className="ph-titles">
-          <span className="ph-eyebrow">Engineering workflow</span>
-          <h1>Extraction &amp; verification</h1>
-          <span className="ph-sub">Upload documents, let the AI agents extract them, then verify every field.</span>
-        </div>
+    <div className="extraction-page fit-page">
+      <PageBar icon={FileSearch} title="Extraction & verification" text="Upload documents, let the AI agents extract them, then verify every field.">
         <ProjectSelect value={projectId} onChange={choose} />
-      </div>
+      </PageBar>
 
+      <div className="fit-scroll">
       {projectId ? (
         <>
           <div className="extraction-work">
@@ -82,6 +78,7 @@ export default function ExtractionPage() {
           <p>Choose a project from the dropdown above to upload documents, follow extraction progress and verify the extracted data.</p>
         </div>
       )}
+      </div>
     </div>
   );
 }

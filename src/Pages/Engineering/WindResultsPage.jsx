@@ -1,8 +1,9 @@
+import PageBar from "../../Components/Shared/PageBar";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
-  AlertTriangle, ArrowLeft, Building2, Calculator, ChevronDown, Compass, Copy, Download, FileText,
+  AlertTriangle, Building2, Calculator, ChevronDown, Compass, Copy, Download, FileText,
   Grid3x3, ImageOff, Info, Loader2, MapPin, RefreshCw, Wind, X, ZoomIn,
 } from "lucide-react";
 import {
@@ -404,29 +405,21 @@ export default function WindResultsPage() {
   };
 
   const hero = (
-    <div className="page-hero eng-hero">
-      <span className="ph-tile"><Wind size={22} /></span>
-      <div className="ph-titles">
-        <span className="ph-eyebrow">Wind Screen</span>
-        <h1>Wind Load Calculation</h1>
-        <div className="wx-hero-meta">
-          {view && <span className="dx-chip dx-chip-ok">{String(view.status).toLowerCase()}</span>}
-          <span className="ph-sub wx-mono">Run ID: {runId}{run?.created_at ? ` \u00B7 ${fmtDate(run.created_at)}` : ""}</span>
-        </div>
-      </div>
-      <button type="button" className="hero-btn" onClick={() => navigate("/wind-screen")}><ArrowLeft size={15} /> Back</button>
+    <PageBar icon={Wind} title="Wind Load Calculation" text={<span className="wx-mono">Run ID: {runId}{run?.created_at ? ` \u00B7 ${fmtDate(run.created_at)}` : ""}</span>} onBack={() => navigate("/wind-screen")}>
+      {view && <span className="dx-chip dx-chip-ok">{String(view.status).toLowerCase()}</span>}
       {data && (
-        <button type="button" className="hero-btn hero-btn--primary" onClick={downloadPdf} disabled={pdfBusy}>
+        <button type="button" className="ad-brass" onClick={downloadPdf} disabled={pdfBusy}>
           {pdfBusy ? <Loader2 size={15} className="tw-animate-spin" /> : <Download size={15} />} Download PDF
         </button>
       )}
-    </div>
+    </PageBar>
   );
 
   if (loading || error || !view) {
     return (
-      <div className="eng-page">
+      <div className="eng-page fit-page">
         {hero}
+        <div className="fit-scroll">
         {loading ? (
           <div className="wx-stack">{[1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ height: 120, borderRadius: 16 }} />)}</div>
         ) : (
@@ -435,6 +428,7 @@ export default function WindResultsPage() {
             <button className="dx-btn dx-btn-primary" onClick={load}><RefreshCw size={14} /> Retry</button>
           </div>
         )}
+        </div>
       </div>
     );
   }
@@ -452,8 +446,9 @@ export default function WindResultsPage() {
   ].filter(([, v]) => !isEmpty(v));
 
   return (
-    <div className="eng-page">
+    <div className="eng-page fit-page">
       {hero}
+      <div className="fit-scroll">
       <div className="wx-page">
         {/* Location */}
         <Card title="Location" icon={MapPin}>
@@ -650,6 +645,7 @@ export default function WindResultsPage() {
             <Download size={14} /> Download JSON
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

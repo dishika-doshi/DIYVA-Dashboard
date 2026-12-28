@@ -47,13 +47,14 @@ export default function StepDetailsPage() {
   };
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <Breadcrumbs items={[{ label: "Projects", to: "/admin/projects" }, { label: project.project_name, to: `/admin/projects/${projectId}` }, { label: department.dept_name, to: `/admin/projects/${projectId}/departments/${department.department_id}` }, { label: step.stage_name }]} />
       <PageHead icon={ListChecks} title={step.stage_name} text={`${department.dept_name} · ${project.project_name}`}>
         <button type="button" className="ad-glass" onClick={() => setShowFiles(true)}><FolderOpen size={17} /> Show files</button>
       </PageHead>
       {processesFiles && <div><PageTabs tabs={TABS} active={tab} onChange={(id) => setParams({ tab: id }, { replace: true })} layoutId="step-tabs" /></div>}
 
+      <div className="fit-scroll">
       {tab === "process" ? (
         <>
           {canWork && <DocumentUploader projectId={projectId} compact onUploaded={(ids) => setUploaded((u) => ({ ids, tick: u.tick + 1 }))} />}
@@ -78,6 +79,7 @@ export default function StepDetailsPage() {
           </Panel>
         </div>
       )}
+      </div>
 
       <StepFilesDrawer open={showFiles} onClose={() => setShowFiles(false)} projectId={projectId} canUpload={canWork} />
       <MembersModal open={showMembers} onClose={() => setShowMembers(false)} step={step} people={project.all_members || []} projectId={projectId} onChange={(members) => change({ members })} />

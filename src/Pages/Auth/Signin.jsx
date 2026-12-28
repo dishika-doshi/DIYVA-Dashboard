@@ -1,7 +1,7 @@
 // Sign in with the Auth Service, then continue to organization access (/auth/continue).
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, Lock, Mail } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, Mail } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { login } from "../../Services/authApi";
@@ -65,9 +65,9 @@ const Signin = () => {
 
   return (
     <motion.div variants={staggerContainer} initial="hidden" animate="show">
-      <FormHeader title="Welcome back" subtitle="Sign in to your DIYPrefab admin console." />
+      <FormHeader title="Welcome back" subtitle="Sign in to your DIYPrefab account." />
 
-      <form onSubmit={handleSubmit} noValidate className={`tw-space-y-4 ${shaking ? "auth-shake" : ""}`}>
+      <form onSubmit={handleSubmit} noValidate className={`tw-space-y-5 ${shaking ? "auth-shake" : ""}`}>
         <AuthAlert tone="success" icon={CheckCircle2} message={error ? "" : notice} />
         <AuthAlert message={error} />
 
@@ -84,18 +84,18 @@ const Signin = () => {
             right={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
           />
         </motion.div>
-        <motion.div variants={fadeUp} className="tw-flex tw-items-center tw-justify-between tw-gap-3">
+        <motion.div variants={fadeUp} className="au-row">
           <AuthCheckbox id="remember-me" checked={rememberMe} onChange={() => setRememberMe((v) => !v)}>Remember me</AuthCheckbox>
-          <Link to="/auth/forgot-password" className="tw-whitespace-nowrap tw-text-[13px] tw-font-semibold tw-text-[#0072ff] hover:tw-underline">Forgot password?</Link>
+          <Link to="/auth/forgot-password" className="au-link">Forgot password?</Link>
         </motion.div>
         <motion.div variants={fadeUp}>
-          <PrimaryButton type="submit" loading={loading} loadingText="Signing in…">Sign in</PrimaryButton>
+          <PrimaryButton type="submit" icon={ArrowRight} loading={loading} loadingText="Signing in…">Sign in</PrimaryButton>
         </motion.div>
       </form>
 
-      <p className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
+      <p className="au-below">
         Don&apos;t have an account?{" "}
-        <Link to="/auth/signup" className="tw-font-semibold tw-text-[#0072ff] hover:tw-underline">Sign up</Link>
+        <Link to="/auth/signup" className="au-link">Sign up</Link>
       </p>
     </motion.div>
   );

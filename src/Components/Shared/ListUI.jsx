@@ -6,37 +6,6 @@ import { Aurora, DrawCheck } from "./PremiumUI";
 
 export { Aurora };
 
-/** Page title row: gradient icon badge, shining title, subtitle, right-hand slot. */
-export function PageHeader({ icon: Icon, title, subtitle, children }) {
-    return (
-        <motion.div
-            initial={{ opacity: 0, y: -12, filter: "blur(8px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="tw-relative tw-z-10 tw-mb-5 tw-flex tw-flex-wrap tw-items-center tw-justify-between tw-gap-4"
-        >
-            <div className="tw-flex tw-items-center tw-gap-4">
-                {Icon && (
-                    <motion.span
-                        initial={{ scale: 0.6, rotate: -12, opacity: 0 }}
-                        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                        transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.1 }}
-                        className="dx-float tw-flex tw-h-12 tw-w-12 tw-shrink-0 tw-items-center tw-justify-center tw-rounded-2xl tw-text-white"
-                        style={{ background: "var(--brand-grad)", boxShadow: "0 14px 30px -12px rgba(var(--brand-rgb), .85), inset 0 1px 0 rgba(255,255,255,.3)" }}
-                    >
-                        <Icon size={22} />
-                    </motion.span>
-                )}
-                <div>
-                    <h1 className="dx-gradient-text tw-text-[26px] tw-font-extrabold tw-leading-tight tw-tracking-tight">{title}</h1>
-                    {subtitle && <p className="dx-text-2 tw-text-[13.5px]">{subtitle}</p>}
-                </div>
-            </div>
-            {children}
-        </motion.div>
-    );
-}
-
 /** Pill tabs with a sliding highlight. `layoutId` must be unique per page. */
 export function PageTabs({ tabs, active, onChange, layoutId = "page-tabs" }) {
     return (

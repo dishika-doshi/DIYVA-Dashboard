@@ -13,7 +13,7 @@ const REFRESH_MS = 60000;
 const isUnread = (n) => n.status !== "read";
 
 /** Top bar bell. The socket service adds live notifications to the same state. */
-export default function NotificationBell() {
+export default function NotificationBell({ base }) {
   const navigate = useNavigate();
   const [items, setItems] = useRecoilState(notificationsState);
   const [unread, setUnread] = useRecoilState(unreadNotificationsCountState);
@@ -64,7 +64,7 @@ export default function NotificationBell() {
   };
   const openItem = (n) => {
     if (isUnread(n)) change(items.map((x) => (x.id === n.id ? { ...x, status: "read" } : x)), () => markNotificationRead(n.id));
-    const target = notificationTarget(n);
+    const target = notificationTarget(n, base);
     if (target) { setOpen(false); navigate(target); }
   };
 

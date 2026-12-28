@@ -36,6 +36,7 @@ export default function LeadsBlogQuery({ summary, onChanged }) {
       </LeadToolbar>
       <StatusPills value={status} onChange={setStatus} counts={list.data?.counts} />
 
+      <div className="fit-scroll">
       {error && rows.length > 0 && <p role="alert" className="ad-field-error" style={{ margin: 0 }}>{error}</p>}
       {rows.length > 0 ? (
         <div className={`ld-questions${loading ? " ad-table-busy" : ""}`} aria-busy={loading}>
@@ -58,6 +59,7 @@ export default function LeadsBlogQuery({ summary, onChanged }) {
             : <Nothing icon={Newspaper} searching={Boolean(list.term || status || article)} onClear={() => { list.setSearch(""); setStatus(""); setArticle(""); }} title="No blog queries yet" text="Questions readers ask under your articles appear here." />}
         </Panel>
       )}
+      </div>
       {rows.length > 0 && (
         <div className="ld-paging">
           <Pagination currentPage={list.page} totalPages={paging.pages} onPageChange={list.setPage} itemsPerPage={list.limit} onItemsPerPageChange={list.setLimit} totalItems={paging.total} showing={paging.showing} />

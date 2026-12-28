@@ -1,3 +1,4 @@
+import PageBar from "../../Components/Shared/PageBar";
 import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -1642,45 +1643,18 @@ const PurlinGirtPage = () => {
     const failCount = members.filter((m) => !m.all_pass).length;
 
     return (
-        <div className="purlin-legacy tw-min-h-screen tw-bg-gray-50">
-            {/* Header */}
-            <div className="tw-sticky tw-top-0 tw-z-10 tw-bg-white tw-border-b tw-border-gray-200 tw-px-4 tw-py-3">
-                <div className="tw-max-w-[95%] tw-mx-auto tw-flex tw-items-center tw-justify-between">
-                    <div className="tw-flex tw-items-center tw-gap-3">
-                        <button
-                            onClick={() => navigate(-1)}
-                            className="tw-p-2 tw-rounded-md hover:tw-bg-gray-100 tw-transition-colors"
-                        >
-                            <ChevronLeft size={20} className="tw-text-gray-600" />
-                        </button>
-                        <div>
-                            <h1 className="tw-text-xl tw-font-bold tw-text-gray-900">
-                                Purlin &amp; Girt Design
-                            </h1>
-                            <p className="tw-text-xs tw-text-gray-500">
-                                Run ID: {designRunId?.slice(0, 12)}...
-                            </p>
-                        </div>
-                    </div>
-                    <div className="tw-flex tw-items-center tw-gap-2">
+        <div className="fit-page">
+            <PageBar icon={Weight} title="Purlin &amp; Girt Design" text={`Run ID: ${designRunId?.slice(0, 12)}...`} onBack={() => navigate(-1)}>
                         <button
                             onClick={() => setShowHistory(!showHistory)}
-                            className={`tw-flex tw-items-center tw-gap-1.5 tw-px-3 tw-py-1.5 tw-rounded-md tw-text-xs tw-font-medium tw-transition-colors ${
-                                showHistory
-                                    ? "tw-bg-gray-800 tw-text-white"
-                                    : "tw-bg-gray-100 tw-text-gray-700 hover:tw-bg-gray-200"
-                            }`}
+                            className="ad-glass" aria-pressed={showHistory}
                         >
                             <History size={14} />
                             History
                         </button>
                         <button
                             onClick={() => setShowOverrides(!showOverrides)}
-                            className={`tw-flex tw-items-center tw-gap-1.5 tw-px-3 tw-py-1.5 tw-rounded-md tw-text-xs tw-font-medium tw-transition-colors ${
-                                showOverrides
-                                    ? "tw-bg-blue-600 tw-text-white"
-                                    : "tw-bg-blue-50 tw-text-blue-700 hover:tw-bg-blue-100"
-                            }`}
+                            className="ad-glass" aria-pressed={showOverrides}
                         >
                             <Settings size={14} />
                             Overrides
@@ -1689,11 +1663,7 @@ const PurlinGirtPage = () => {
                             <button
                                 onClick={handleSaveOverrides}
                                 disabled={saveOverridesLoading}
-                                className={`tw-inline-flex tw-items-center tw-gap-1.5 tw-px-3 tw-py-1.5 tw-rounded-md tw-text-xs tw-font-medium tw-transition-colors ${
-                                    saveOverridesLoading
-                                        ? "tw-bg-green-400 tw-text-white tw-cursor-wait"
-                                        : "tw-bg-green-600 hover:tw-bg-green-700 tw-text-white"
-                                }`}
+                                className="ad-glass"
                             >
                                 {saveOverridesLoading ? (
                                     <>
@@ -1711,11 +1681,7 @@ const PurlinGirtPage = () => {
                         <button
                             onClick={handleDownloadPdf}
                             disabled={isPdfGenerating}
-                            className={`tw-inline-flex tw-items-center tw-gap-2 tw-px-3 tw-py-1.5 tw-rounded-md tw-text-xs tw-font-medium tw-transition-colors ${
-                                isPdfGenerating
-                                    ? 'tw-bg-blue-400 tw-text-white tw-cursor-wait'
-                                    : 'tw-bg-blue-600 hover:tw-bg-blue-700 tw-text-white'
-                            }`}
+                            className="ad-brass"
                         >
                             {isPdfGenerating ? (
                                 <>
@@ -1732,18 +1698,13 @@ const PurlinGirtPage = () => {
                         <button
                             onClick={() => handleDeleteRun(designRunId)}
                             disabled={deleteLoading}
-                            className={`tw-inline-flex tw-items-center tw-gap-1.5 tw-px-3 tw-py-1.5 tw-rounded-md tw-text-xs tw-font-medium tw-transition-colors ${
-                                deleteLoading
-                                    ? 'tw-bg-gray-100 tw-text-gray-400 tw-cursor-not-allowed'
-                                    : 'tw-bg-red-50 tw-text-red-700 hover:tw-bg-red-100'
-                            }`}
-                            title="Delete this design run"
+                            className="ad-glass"
+                            title="Delete this design run" aria-label="Delete this design run"
                         >
                             {deleteLoading ? <Loader2 size={14} className="tw-animate-spin" /> : <Trash2 size={14} />}
                         </button>
-                    </div>
-                </div>
-            </div>
+            </PageBar>
+            <div className="fit-scroll purlin-legacy">
 
             <div className="tw-max-w-[95%] tw-mx-auto tw-p-4 tw-space-y-4">
                 {/* Status Banner */}
@@ -1951,6 +1912,7 @@ const PurlinGirtPage = () => {
                         <p className="tw-text-sm tw-text-gray-500">No member data available.</p>
                     </div>
                 )}
+            </div>
             </div>
         </div>
     );

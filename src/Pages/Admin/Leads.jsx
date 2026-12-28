@@ -17,7 +17,7 @@ export default function Leads() {
   if (!source) return <Navigate to={`/admin/leads/${LEAD_SOURCES[0].slug}`} replace />;
   const Page = PAGES[source.id];
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={UserRoundSearch} title="Leads" text={source.text} />
       <Page key={source.id} summary={summary.data} onChanged={summary.reload} />
     </div>

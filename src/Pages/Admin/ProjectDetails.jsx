@@ -43,7 +43,7 @@ export default function ProjectDepartmentsPage() {
   ];
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <Breadcrumbs items={[{ label: "Projects", to: "/admin/projects" }, { label: project.project_name }]} />
       <PageHead icon={FolderKanban} title={project.project_name} text={project.client_company_name} />
       <Panel index={1}>

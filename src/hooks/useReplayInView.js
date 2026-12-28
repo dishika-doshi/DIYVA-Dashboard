@@ -24,14 +24,14 @@ function trackScrollDirection() {
 
 /**
  * Charts show their final state by default. They only play their animation when they scroll into view
- * while the page is being scrolled DOWN (or on first load). `replay` goes up by one on every such entry: use it as a React `key`
+ * while the page is being scrolled DOWN (or on first load). `replay` goes from 0 to 1 on that first entry: use it as a React `key`
  * so the chart remounts and animates, and treat `play` (replay > 0) as "animate from zero".
  * `fresh` stays true for ~2.5s after a replay, to time staggered delays without delaying later hover changes.
  */
-// `when`: "down" (default) replays only on scroll-down entries; "any" replays on every entry.
+// `when`: "down" (default) plays only when first reached by scrolling down; "any" plays either way.
 export function useReplayInView(amount = 0.35, when = "down") {
   const ref = useRef(null);
-  const inView = useInView(ref, { amount });
+  const inView = useInView(ref, { amount, once: true }); // once: rebuilding charts again and again makes scrolling stutter
   const reduced = !!useReducedMotion();
   const [replay, setReplay] = useState(0);
   const [fresh, setFresh] = useState(false);

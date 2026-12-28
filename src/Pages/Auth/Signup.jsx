@@ -39,7 +39,7 @@ const SignUp = () => {
     <motion.div variants={staggerContainer} initial="hidden" animate="show">
       <SignupStepper current={1} />
       <FormHeader title="Create your account" subtitle="Start with your work email. You'll choose a password after verifying it." />
-      <form onSubmit={handleSubmit} noValidate className="tw-space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="tw-space-y-5">
         <AuthAlert message={error} />
         <motion.div variants={fadeUp}>
           <AuthField
@@ -64,9 +64,9 @@ const SignUp = () => {
           </PrimaryButton>
         </motion.div>
       </form>
-      <p className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
+      <p className="au-below">
         Already have an account?{" "}
-        <Link to="/auth/signin" className="tw-font-semibold tw-text-[#0072ff] hover:tw-underline">Sign in</Link>
+        <Link to="/auth/signin" className="au-link">Sign in</Link>
       </p>
     </motion.div>
   );

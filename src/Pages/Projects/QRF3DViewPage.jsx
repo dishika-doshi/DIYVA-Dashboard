@@ -1,3 +1,4 @@
+import PageBar from "../../Components/Shared/PageBar";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { listProcesses } from "../../Services/workflowApi";
@@ -147,35 +148,11 @@ export default function QRF3DViewPage() {
     }
 
     return (
-        <div className="tw-h-full tw-bg-gray-50 tw-flex tw-flex-col">
-            {/* Header */}
-            <div className="tw-shrink-0 tw-bg-white tw-border-b tw-border-gray-200 tw-px-4 tw-py-3">
-                <div className="tw-max-w-[95%] tw-mx-auto tw-flex tw-items-center tw-justify-between">
-                    <div className="tw-flex tw-items-center tw-gap-3">
-                        <button
-                            onClick={() => navigate(-1)}
-                            className="tw-p-2 tw-rounded-md hover:tw-bg-gray-100 tw-transition-colors"
-                        >
-                            <ChevronLeft size={20} className="tw-text-gray-600" />
-                        </button>
-                        <div>
-                            <h1 className="tw-text-xl tw-font-bold tw-text-gray-900 tw-flex tw-items-center tw-gap-2">
-                                <Box size={22} className="tw-text-blue-600" />
-                                3D Frame Geometry
-                            </h1>
-                            <p className="tw-text-xs tw-text-gray-500">
-                                Generated from approved QRF
-                                {effectiveProcessData?.process_name ? ` · ${effectiveProcessData.process_name}` : ""}
-                                {purlinGirtSummary && (
-                                    <span className="tw-ml-2 tw-text-emerald-600 tw-font-medium">
-                                        · {purlinGirtSummary}
-                                    </span>
-                                )}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div className="fit-page">
+            <PageBar
+                icon={Box} title="3D Frame Geometry" onBack={() => navigate(-1)}
+                text={["Generated from approved QRF", effectiveProcessData?.process_name, purlinGirtSummary].filter(Boolean).join(" · ")}
+            />
 
             {/* Viewer */}
             <div className="tw-flex-1 tw-min-h-0 tw-relative tw-overflow-hidden tw-bg-white">

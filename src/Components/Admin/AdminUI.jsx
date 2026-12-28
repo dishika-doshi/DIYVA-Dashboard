@@ -7,7 +7,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, Loader2, RefreshCw, TriangleAlert, X } from "lucide-react";
 import Pagination from "../Shared/Pagination";
 import { Avatar, EmptyState } from "../Shared/ListUI";
-import { Counted, EASE, Elevation, RisingText } from "./Motion";
+import PageBar from "../Shared/PageBar";
+import { Counted, EASE } from "./Motion";
 import useBodyScrollLock from "../../hooks/useBodyScrollLock";
 import "../../Styles/admin.css";
 import "../../Styles/adminPremium.css";
@@ -20,19 +21,7 @@ export const rise = (index = 0) => ({
 
 /* ---------- Page heading ---------- */
 
-export function PageHead({ icon: Icon, title, text, children }) {
-  return (
-    <motion.header {...rise()} className="ad-head">
-      <Elevation />
-      {Icon && <motion.span className="ad-head-icon" initial={{ scale: 0, rotate: -50 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 210, damping: 14, delay: 0.18 }}><Icon size={27} /></motion.span>}
-      <div className="ad-head-text">
-        <h1 aria-label={title}><RisingText key={title} text={title} delay={0.16} /></h1>
-        {text && <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: EASE, delay: 0.42 }}>{text}</motion.p>}
-      </div>
-      {children && <div className="ad-head-actions">{children}</div>}
-    </motion.header>
-  );
-}
+export const PageHead = PageBar;
 
 /** items: [{ label, to }], the last one is the current page. */
 export function Breadcrumbs({ items }) {

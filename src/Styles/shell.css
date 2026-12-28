@@ -150,25 +150,38 @@ html.dark .topbar-area { color: #06201c; }
 .app-main.app-main--bleed > .app-main-inner { max-width: none; width: 100%; flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; }
 
 /* Extraction page: header with project dropdown, upload strip, files + processes panel sized to the window. */
-.extraction-page { max-width: 1680px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; min-height: calc(100vh - var(--header-h) - 34px); }
-/* The head hosts the project dropdown, so it must sit above the cards below it. */
-.extraction-head { z-index: 20; }
-/* Shared page hero (Projects, Extraction): icon tile + eyebrow / title / subtitle, glass card. */
-.page-hero {
-  position: relative; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; flex-shrink: 0; padding: 12px 20px; border-radius: 22px;
-  border: 1px solid var(--line);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--surface) 92%, transparent), color-mix(in srgb, var(--surface-2) 88%, transparent));
-  backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: var(--shadow-card);
-  animation: ph-rise .7s cubic-bezier(.22, 1, .36, 1) backwards;
+.extraction-page { max-width: 1680px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+/* ---------- Page heading: one slim bar on every screen of both dashboards ---------- */
+.page-bar {
+  position: sticky; top: 0; z-index: 20; flex-shrink: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-height: 76px; padding: 13px 16px; border-radius: 22px; color: #f6f3ec;
+  background: radial-gradient(420px circle at var(--mx, 82%) var(--my, 0%), rgba(212, 176, 108, .3), transparent 70%), linear-gradient(100deg, #0b3b3c, #0f4f4d 62%, #0a3433);
+  box-shadow: 0 18px 32px -24px rgba(11, 59, 60, .95), inset 0 1px 0 rgba(255, 255, 255, .14);
 }
-.page-hero .ph-tile { position: relative; width: 46px; height: 46px; flex-shrink: 0; display: grid; place-items: center; border-radius: 14px; color: #fff; background: var(--brand-grad); box-shadow: 0 14px 26px -12px rgba(var(--brand-rgb), .8), inset 0 1px 0 rgba(255, 255, 255, .28); }
-.page-hero .ph-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
-.page-hero .ph-eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); }
-.page-hero h1 { margin: 0; font-size: 22px; letter-spacing: -.025em; line-height: 1.15; background: linear-gradient(100deg, var(--text) 30%, var(--brand) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.page-hero .ph-sub { font-size: 12.5px; color: var(--text-3); }
-@keyframes ph-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .page-hero { animation: none; } }
+html.dark .page-bar { background: radial-gradient(420px circle at var(--mx, 82%) var(--my, 0%), rgba(212, 176, 108, .18), transparent 70%), linear-gradient(100deg, #12302b, #17443d 62%, #0f2925); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+.page-bar-icon { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 12px; color: #1b2a22; background: linear-gradient(135deg, #e0c07f, #c79f55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
+.page-bar-back { display: grid; place-items: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; color: inherit; background: rgba(244, 241, 234, .1); cursor: pointer; transition: background-color .2s, transform .3s var(--ease-out); } .page-bar-back:hover { background: rgba(244, 241, 234, .2); transform: translateX(-2px); } .page-bar-back:focus-visible { outline: 2px solid #f6f3ec; outline-offset: 2px; }
+.page-bar-text { flex: 1 1 180px; min-width: 0; display: flex; align-items: center; gap: 14px; }
+.page-bar h1 { flex: 0 1 auto; min-width: 0; margin: 0; font-family: "Barlow Condensed", "Manrope", sans-serif; font-size: 30px; line-height: 1.15; font-weight: 600; letter-spacing: 0; color: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-bar p { flex: 1 1 0; min-width: 0; margin: 0; padding-left: 14px; border-left: 1px solid rgba(244, 241, 234, .24); font-size: 14.5px; line-height: 1.6; color: rgba(246, 243, 236, .78); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.page-bar-actions { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.page-bar :is(.ad-brass, .ad-glass) { height: 44px; padding: 0 18px; border-radius: 12px; font-size: 13.5px; } .page-bar .ad-glass[aria-pressed="true"] { color: #1b2a22; background: #e0c07f; border-color: #e0c07f; } .page-bar :is(.ad-brass, .ad-glass):disabled { opacity: .6; cursor: default; }
+.page-bar .psel { width: 270px; } .page-bar .psel-trigger { height: 46px; padding: 0 10px 0 4px; border-radius: 12px; border-color: transparent; } .page-bar .psel-ico { width: 30px; height: 30px; } .page-bar .psel-text small { display: none; }
+
+/* ---------- Pinned pages: heading, filters, figures and table headings stay, only the data scrolls ---------- */
+@media (min-height: 561px) {
+  .app-main:has(.fit-page) { overflow: hidden; display: flex; flex-direction: column; }
+  .app-main:has(.fit-page) > .app-main-inner { flex: 1; min-height: 0; width: 100%; }
+  .app-main:has(.fit-page) :is(.app-main-inner, .fit-parent) { display: flex; flex-direction: column; }
+  .fit-page { flex: 1; min-height: 0; width: 100%; }
+  .fit-page > * { flex-shrink: 0; }
+  .fit-page > .fit-scroll { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+  .fit-page > .fit-table, .fit-page > .ad-panel--flush { flex: 0 1 auto; min-height: 0; }
+  .fit-page > .ad-panel--flush { display: flex; flex-direction: column; } .fit-page > .ad-panel--flush > * { flex-shrink: 0; }
+  .fit-page > .ad-panel--flush > .ad-table-wrap { flex: 0 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+}
+.fit-page { display: flex; flex-direction: column; gap: 12px; }
+.fit-scroll { display: flex; flex-direction: column; gap: 14px; margin: -4px -10px 0; padding: 4px 10px 14px; } .fit-scroll > * { flex-shrink: 0; } .fit-scroll:empty { display: none; }
+.fit-table { overflow: auto; padding: 0; } .fit-table th { position: sticky; top: 0; z-index: 3; padding: 12px; text-align: left; white-space: nowrap; font-size: 12.5px; font-weight: 700; color: var(--text-3); background: var(--surface-2); box-shadow: inset 0 -1px 0 var(--line); }
 
 /* Project dropdown (custom listbox) */
 .psel { position: relative; z-index: 1; width: min(340px, 100%); }
@@ -203,7 +216,7 @@ html.dark .topbar-area { color: #06201c; }
 .psel-check { flex-shrink: 0; color: var(--brand); }
 .psel-empty { padding: 16px 10px; text-align: center; font-size: 13px; color: var(--text-3); }
 @media (prefers-reduced-motion: reduce) { .psel-trigger, .psel-chev, .psel-ico { transition: none; } }
-.extraction-work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.extraction-work { flex: 1 0 auto !important; display: flex; flex-direction: column; }
 .extraction-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 48px 24px; color: var(--text-3); }
 .extraction-empty h2 { margin: 6px 0 0; font-size: 17px; font-weight: 800; color: var(--text); }
 .extraction-empty p { margin: 0; max-width: 46ch; font-size: 13.5px; }
@@ -255,7 +268,7 @@ html.dark .topbar-area { color: #06201c; }
 
 /* Projects page: compact so header, stats, toolbar, five rows and the pager all fit one screen. */
 .pj-page { display: flex; flex-direction: column; gap: 12px; }
-.projects-table-scroll { flex: none !important; max-height: calc(40px + 5 * 54px); }
+.projects-table-scroll { flex: 0 1 auto !important; min-height: 0 !important; }
 .projects-table-scroll thead th { height: 40px; padding: 0 12px; }
 .projects-table-scroll tbody tr { height: 54px; }
 .projects-table-scroll tbody td { padding: 6px 12px; }
@@ -284,19 +297,11 @@ html.dark .topbar-area { color: #06201c; }
 
 /* Engineering screens (QRF / Wind / Purlin & Girt): hero with project dropdown + Refresh, content below. */
 .eng-page { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-.eng-hero { z-index: 20; } /* hosts the dropdown, so it must sit above the content below */
-.hero-btn { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-2); font-size: 13.5px; font-weight: 700; cursor: pointer; box-shadow: 0 1px 0 rgba(255, 255, 255, .5) inset, 0 8px 18px -14px rgba(0, 0, 0, .4); transition: border-color .2s, color .2s, box-shadow .2s, transform .2s; }
-.hero-btn:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); transform: translateY(-1px); }
-.hero-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.hero-btn:disabled { cursor: default; opacity: .7; }
-.hero-btn--primary { border-color: transparent; color: #fff; background: var(--brand-grad); box-shadow: 0 12px 24px -12px rgba(var(--brand-rgb), .85), inset 0 1px 0 rgba(255, 255, 255, .22); }
-.hero-btn--primary:hover:not(:disabled) { color: #fff; border-color: transparent; box-shadow: 0 16px 28px -12px rgba(var(--brand-rgb), .95), inset 0 1px 0 rgba(255, 255, 255, .25); }
 
 
 /* ===== Engineering lists: document rows (QRF / Wind / Purlin & Girt) =====
    Deliberately flatter and quieter than the page hero: small radius, no glass, no shadow,
    a status rail on the left, so a row can never be mistaken for the heading card. */
-.eng-hero { margin-bottom: 14px; } /* breathing room between the heading card and the list */
 .eng-section-head { display: flex; align-items: baseline; gap: 10px; padding: 0 4px 2px; }
 .eng-section-head h2 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0; color: var(--text-2); }
 .eng-section-head .pf-count { transform: translateY(-1px); }
@@ -469,4 +474,5 @@ html.dark .topbar-area { color: #06201c; }
   .wx-rows { grid-template-columns: minmax(0, 1fr); }
   .wx-tiles--4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wx-tiles--3 { grid-template-columns: minmax(0, 1fr); }
-}
+}/* Status chips sit on the dark bar, so they bring their own light ground. */
+.page-bar-actions > span[class*="chip"], .page-bar-actions > span[class*="tw-rounded"] { background: #f4f1ea !important; color: #0b3b3c !important; border-color: transparent; }

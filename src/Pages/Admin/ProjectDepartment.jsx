@@ -36,9 +36,10 @@ export default function DepartmentStepsPage() {
   const setMembers = (members) => setData((d) => ({ ...d, project: { ...d.project, stages: d.project.stages.map((s) => (s.stage_id === memberStep ? { ...s, members } : s)) } }));
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <Breadcrumbs items={[{ label: "Projects", to: "/admin/projects" }, { label: project.project_name, to: `/admin/projects/${projectId}` }, { label: department.dept_name }]} />
       <PageHead icon={Building2} title={department.dept_name} text={department.dept_description || project.project_name} />
+      <div className="fit-scroll">
       <div className="ad-two">
         <Panel index={1} title="Steps" text={`${done} of ${plural(steps.length, "step")} completed`}>
           <SearchField value={search} onChange={setSearch} placeholder="Search steps" />
@@ -68,6 +69,7 @@ export default function DepartmentStepsPage() {
           {!shown.length && <EmptyState icon={ListChecks} title={q ? "No matching steps" : "No steps yet"} text={q ? "Try a different search." : "Steps are set up in the department's process."} />}
         </Panel>
         <DiscussionBoard projectId={projectId} departmentId={departmentId} people={project.all_members || []} canPost={["admin", "employee"].includes(access)} />
+      </div>
       </div>
       <MembersModal open={showMembers} onClose={() => setShowMembers(false)} step={current} people={project.all_members || []} projectId={projectId} onChange={setMembers} />
     </div>

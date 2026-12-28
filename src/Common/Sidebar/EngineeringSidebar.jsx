@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useRecoilValue } from "recoil";
 import { userRoleState, userAccountState, userPermissionsState } from "../../State/User";
 import "../../Styles/shell.css";
@@ -13,7 +12,7 @@ const EASE = [0.22, 1, 0.36, 1];
  *  - desktop: 216px, or a 68px icon rail when `collapsed` (labels appear as tooltips)
  *  - mobile: slides in as a drawer controlled by `mobileOpen`
  */
-export default function EngineeringSidebar({ area, collapsed, onToggleCollapse, isMobile, mobileOpen, onCloseMobile }) {
+export default function EngineeringSidebar({ area, collapsed, isMobile, mobileOpen, onCloseMobile }) {
   const navigate = useNavigate();
   const location = useLocation();
   const role = useRecoilValue(userRoleState);
@@ -99,23 +98,6 @@ export default function EngineeringSidebar({ area, collapsed, onToggleCollapse, 
           </div>
         ))}
       </div>
-
-      {!isMobile && !area.collapseFromTopbarOnly && (
-        <div className="sidebar-foot">
-          <button
-            type="button"
-            className="nav-item"
-            onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            aria-pressed={collapsed}
-            onMouseEnter={(e) => showTip(e, "Expand sidebar")}
-            onMouseLeave={() => setTip(null)}
-          >
-            {collapsed ? <PanelLeftOpen size={20} className="nav-icon" /> : <PanelLeftClose size={20} className="nav-icon" />}
-            {!rail && <span className="nav-label">Collapse sidebar</span>}
-          </button>
-        </div>
-      )}
 
       <AnimatePresence>
         {tip && rail && (

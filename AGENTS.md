@@ -205,6 +205,7 @@ export const someApiCall = async (arg, token) => {
 1. Sign up (email) -> `/verify-email` (link, then name and password) -> `/auth/signin`.
 2. `/auth/continue` (`OrganizationAccess.jsx`) loads the profile and memberships, then the user creates,
    joins or selects an organization. The Auth Service confirms access before the app opens.
+   The signed-out pages share `UnAuthLayout.jsx`; its WebGL wall is `Components/Auth/BlockWall.jsx` (no 3D library).
 3. `authApi.js` has one function per Auth Service route; `authSession.js` owns token storage and renewal
    (access tokens last 5 minutes). Wrap authenticated calls in `withAccessToken`.
 4. The app is on only when `token` and `tenantId` are both in `localStorage`. `App.jsx` re-checks the
@@ -222,8 +223,15 @@ export const someApiCall = async (arg, token) => {
   Then the role decides the landing page; the redirect is in `Pages/Auth/OrganizationAccess.jsx`.
 - UI kit: `Components/Admin/AdminUI.jsx` + `Styles/admin.css` (`ad-*` classes on the theme tokens). Data hooks:
   `hooks/useAdminData.js` (`useAsync`, `usePagedList`, `useSort`, `useCan`).
-- Look and motion: `Styles/adminPremium.css`, `Components/Admin/Motion.jsx` (rising text, counters, rings, pointer light)
-  and `SteelFrame.jsx` (the 3D canvas building). All of it must respect `prefers-reduced-motion`.
+- Look and motion: `Styles/adminPremium.css`, `Components/Admin/Motion.jsx` (rising text, counters, rings, pointer light).
+  `DealAnalytics.jsx` holds the pipeline charts (HTML and SVG; no endless animation, which made the page lag).
+  `SteelFrame.jsx` is used on `/admin/staad` only. All of it must respect `prefers-reduced-motion`.
+- The 3D production line belongs to the user dashboard only: `Components/Dashboard/PrefabLine.jsx` (scene in `prefabScene.js`,
+  small WebGL2 renderer in `prefabRenderer.js`). It draws 30 frames a second and pauses while the page scrolls. The admin home opens with figures and a "Waiting for you" list instead.
+- Both dashboards share one frame, `Layouts/AuthLayout.jsx` (side panel, top bar, search, bell). `AdminLayout.jsx` only
+  passes it an `area` with its own links.
+- Every screen starts with the slim `Components/Shared/PageBar.jsx`. Give the page root `fit-page`: heading, search and
+  metrics then stay put and only the table (`ad-table-wrap`) or the part wrapped in `fit-scroll` scrolls (`Styles/shell.css`).
 - `/admin/staad` follows a run with `hooks/useStaadJob.js`; its rules are in `Utils/staadRules.js`. In the mock, a file
   with "fail" in its name shows a failed run.
 - One service per domain on `Services/adminClient.js`, which throws errors carrying `status`.

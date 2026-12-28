@@ -36,7 +36,7 @@ export default function Employees() {
   };
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={Users} title="Employees" text="Your team, what they work on and what they can access.">
         {can("createUser") && <button type="button" className="ad-brass" onClick={() => setForm({ open: true, employee: null })}><UserPlus size={17} /> Add employee</button>}
       </PageHead>
@@ -183,11 +183,13 @@ function Audits({ refresh }) {
           return <button key={id} type="button" aria-pressed={action === id} className={`dx-chip${action === id ? "" : " dx-chip-muted"}`} style={{ height: 32, padding: "0 13px" }} onClick={() => setAction(action === id ? "" : id)}><Icon size={13} /> {a.label} <b>{matching.filter((x) => x.action === id).length}</b></button>;
         })}
       </div>
+      <div className="fit-scroll">
       <Panel index={1} title="Audit timeline" text={data ? plural(shown.length, "record") : "Loading records"}>
         {loading && !data && [1, 2, 3].map((i) => <div key={i} className="ad-skel" style={{ height: 60, marginBottom: 12 }} />)}
         {error && <ErrorState message={error} onRetry={reload} />}
         {data && (events.length ? <Timeline events={events} /> : <Nothing icon={History} searching={filtering} onClear={clear} title="No changes recorded" text="Account changes appear here with who made them." />)}
       </Panel>
+      </div>
     </>
   );
 }

@@ -52,8 +52,9 @@ export default function Staad() {
   };
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={Boxes} title="STAAD generator" text="Submit a QRF to run structural analysis and optimization." />
+      <div className="fit-scroll">
       <div className="ad-staad">
         <Panel index={1} title="Generate STAAD model" text="One QRF file makes one model.">
           <form onSubmit={submit} noValidate style={{ display: "grid", gap: 18 }}>
@@ -112,6 +113,7 @@ export default function Staad() {
           </form>
         </Panel>
         <RunStage job={job} />
+      </div>
       </div>
     </div>
   );

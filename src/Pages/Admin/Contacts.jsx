@@ -63,7 +63,7 @@ export default function Contacts() {
 
   const name = confirm ? nameOf(confirm.contact) : "";
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={Contact} title="Contacts" text="Customers and the people at your partner companies.">
         {customers && can("createContact") && <button type="button" className="ad-brass" onClick={() => setForm({ open: true, contact: null })}><Plus size={17} /> Add contact</button>}
       </PageHead>

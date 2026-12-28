@@ -1,8 +1,12 @@
 import { Suspense, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { MotionConfig, motion } from "framer-motion";
 import { useRecoilValue } from "recoil";
 import Topbar from "../Common/Navbar/Topbar";
 import EngineeringSidebar from "../Common/Sidebar/EngineeringSidebar";
+import CommandPalette from "../Components/Admin/CommandPalette";
+import NotificationBell from "../Components/Admin/NotificationBell";
+import { usePointerLight } from "../Components/Admin/Motion";
 import EmailVerificationPopup from "../Components/Shared/EmailVerificationPopup";
 import RouteErrorBoundary from "../Components/Shared/RouteErrorBoundary";
 import { userDetailsState } from "../State/User";
@@ -10,6 +14,19 @@ import { getAccessibleRoutes } from "../Config/routeConfig";
 import { NAV_SECTIONS, currentSectionTitle, isNavActive } from "../Common/Sidebar/navItems";
 import "../Utils/theme"; // applies the saved light / dark theme and loads its styles
 import "../Styles/shell.css";
+import "../Styles/admin.css";
+import "../Styles/adminPremium.css";
+
+/** Slow light behind the page, and a sweep across it on every navigation. */
+function Backdrop() {
+  const { pathname } = useLocation();
+  return (
+    <>
+      <div className="ad-sky" aria-hidden="true"><i /><i /><i /></div>
+      <motion.div key={pathname} className="ad-sweep" aria-hidden="true" initial={{ x: "-34vw", opacity: 1 }} animate={{ x: "100vw", opacity: [1, 1, 0] }} transition={{ duration: 0.95, ease: [0.5, 0, 0.2, 1] }} />
+    </>
+  );
+}
 
 const PageLoader = () => (
   <div style={{ display: "flex", justifyContent: "center", padding: 80 }}>
@@ -17,8 +34,9 @@ const PageLoader = () => (
   </div>
 );
 
-// What the frame shows for the engineering dashboard. The admin dashboard passes its own (AdminLayout).
+// Both dashboards share this frame. `area` says which screens it lists: these for engineering, AdminLayout's for admin.
 const MAIN_AREA = {
+  base: "",
   home: "/dashboard",
   profile: "/profile",
   sections: NAV_SECTIONS,
@@ -42,6 +60,7 @@ function useIsMobile(breakpoint = 900) {
 }
 
 const AuthLayout = ({ children, area = MAIN_AREA }) => {
+  usePointerLight();
   const userDetails = useRecoilValue(userDetailsState);
   const location = useLocation();
   const isMobile = useIsMobile();
@@ -67,10 +86,12 @@ const AuthLayout = ({ children, area = MAIN_AREA }) => {
     });
 
   return (
-    <div className={`shell dash-root ${area.className || ""}`}>
-      {area.backdrop}
+    <MotionConfig reducedMotion="user">
+    <div className="shell dash-root shell--premium">
+      <Backdrop />
       <Topbar
         area={area}
+        tools={<><CommandPalette area={area} /><NotificationBell base={area.base} /></>}
         isMobile={isMobile}
         collapsed={collapsed}
         onToggleSidebar={isMobile ? () => setMobileOpen(true) : toggleCollapsed}
@@ -80,7 +101,6 @@ const AuthLayout = ({ children, area = MAIN_AREA }) => {
           area={area}
           isMobile={isMobile}
           collapsed={collapsed}
-          onToggleCollapse={toggleCollapsed}
           mobileOpen={mobileOpen}
           onCloseMobile={() => setMobileOpen(false)}
         />
@@ -94,6 +114,7 @@ const AuthLayout = ({ children, area = MAIN_AREA }) => {
       </div>
       {showVerificationPopup && <EmailVerificationPopup userDetails={userDetails} profilePath={area.profile} onClose={() => setShowVerificationPopup(false)} />}
     </div>
+    </MotionConfig>
   );
 };
 

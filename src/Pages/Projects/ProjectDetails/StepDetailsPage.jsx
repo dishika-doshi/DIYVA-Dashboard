@@ -1,7 +1,9 @@
+import PageBar from "../../../Components/Shared/PageBar";
 import React, { useState, useEffect } from "react";
-import { useParams, Link, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-    ChevronLeft,
+    FolderOpen,
+    ListTodo,
     CheckCircle,
     Clock,
     AlertCircle,
@@ -36,6 +38,7 @@ const statusColors = {
 
 const StepDetailsPage = () => {
     const { projectId, departmentId, stepId } = useParams();
+    const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Get tab from URL, default to "details"
@@ -220,77 +223,17 @@ const StepDetailsPage = () => {
     }
 
     return (
-        <div className="tw-flex tw-flex-col tw-h-full tw-bg-gray-100">
-            {/* Header */}
-            <header className="tw-px-4 tw-py-2 tw-bg-white tw-border-b tw-flex-shrink-0">
-                <div className="tw-flex tw-flex-col md:tw-flex-row tw-justify-between tw-gap-2">
-                    <div>
-                        <nav
-                            aria-label="Breadcrumb"
-                            className="tw-text-sm tw-text-gray-500 tw-mb-2"
-                        >
-                            <Link to="/projects" className="hover:tw-underline">
-                                Projects
-                            </Link>
-                            <span className="tw-mx-2">/</span>
-                            <Link
-                                to={`/projects/${projectId}`}
-                                className="hover:tw-underline"
-                            >
-                                {projectData?.project_name}
-                            </Link>
-                            <span className="tw-mx-2">/</span>
-                            <Link
-                                to={`/projects/${projectId}/departments/${department.department_id}`}
-                                className="hover:tw-underline"
-                            >
-                                {department?.dept_name}
-                            </Link>
-                            <span className="tw-mx-2">/</span>
-                            <span className="tw-font-medium tw-text-gray-700">
-                                {stepData?.stage_name}
-                            </span>
-                        </nav>
-                        <h1 className="tw-text-xl tw-font-bold tw-text-gray-900">
-                            {stepData?.stage_name}
-                        </h1>
-                    </div>
-                    {stepData?.stage_id !== requirement_gathering_id ? (
-                        <button
-                            onClick={() => setShowFiles(true)}
-                            className="tw-flex tw-items-center tw-gap-1 tw-text-gray-600 hover:tw-text-gray-800 tw-bg-gray-100 hover:tw-bg-gray-200 tw-px-3 tw-py-2 tw-rounded-md tw-text-sm"
-                        >
-                            <ChevronLeft className="tw-w-5 tw-h-5" />
-                            <span>Show files</span>
-                        </button>
-                    ) : (
-                        <div className="tw-flex tw-justify-end tw-overflow-hidden tw-mt-4">
-                            <div className="tw-flex">
-                                <button
-                                    onClick={() => handleTabChange("details")}
-                                    className={`tw-px-4 tw-py-2 tw-flex tw-items-center tw-gap-1 tw-border tw-rounded-tl-md tw-rounded-bl-md ${activeTab === "details"
-                                        ? "tw-bg-blue-600 tw-text-white"
-                                        : "tw-bg-white tw-text-gray-700 hover:tw-bg-gray-100"
-                                        }`}
-                                >
-                                    <Settings className="tw-w-4 tw-h-4" />
-                                    Details
-                                </button>
-                                <button
-                                    onClick={() => handleTabChange("process")}
-                                    className={`tw-px-4 tw-py-2 tw-flex tw-items-center tw-gap-1 tw-border tw-rounded-tr-md tw-rounded-br-md ${activeTab === "process"
-                                        ? "tw-bg-blue-600 tw-text-white"
-                                        : "tw-bg-white tw-text-gray-700 hover:tw-bg-gray-100"
-                                        }`}
-                                >
-                                    <FileText className="tw-w-4 tw-h-4" />
-                                    Files
-                                </button>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            </header>
+        <div className="fit-page">
+            <PageBar icon={ListTodo} title={stepData?.stage_name} text={[projectData?.project_name, department?.dept_name].filter(Boolean).join(" · ")} onBack={() => navigate(`/projects/${projectId}/departments/${department.department_id}`)}>
+                {stepData?.stage_id !== requirement_gathering_id ? (
+                    <button type="button" className="ad-glass" onClick={() => setShowFiles(true)}><FolderOpen size={16} /> Show files</button>
+                ) : (
+                    <>
+                        <button type="button" className="ad-glass" aria-pressed={activeTab === "details"} onClick={() => handleTabChange("details")}><Settings size={16} /> Details</button>
+                        <button type="button" className="ad-glass" aria-pressed={activeTab === "process"} onClick={() => handleTabChange("process")}><FileText size={16} /> Files</button>
+                    </>
+                )}
+            </PageBar>
 
             <div className="tw-flex tw-flex-1 tw-overflow-hidden">
                 {activeTab === "details" ? (

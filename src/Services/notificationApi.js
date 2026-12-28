@@ -6,13 +6,16 @@ export const markAllNotificationsRead = () => api("/notifications/read-all", { m
 export const deleteNotification = (id) => api(`/notifications/${id}`, { method: "DELETE" });
 
 /** The screen a notification is about, or null. */
-export function notificationTarget(n) {
-  if (n.deal_id) return `/admin/deals/${n.deal_id}`;
-  if (n.project_id && n.department_id && n.stage_id) return `/admin/projects/${n.project_id}/departments/${n.department_id}/steps/${n.stage_id}`;
-  if (n.project_id && n.department_id) return `/admin/projects/${n.project_id}/departments/${n.department_id}`;
-  if (n.project_id) return `/admin/projects/${n.project_id}`;
-  if (/grievance/.test(n.type || "")) return "/admin/grievance";
-  if (/contact/.test(n.type || "")) return "/admin/contacts";
-  if (/partner|company/.test(n.type || "")) return "/admin/partnership";
+export function notificationTarget(n, base) {
+  if (n.project_id && !(base && n.deal_id)) {
+    const project = `${base}/projects/${n.project_id}`;
+    if (!n.department_id) return project;
+    return `${project}/departments/${n.department_id}${n.stage_id ? `/steps/${n.stage_id}` : ""}`;
+  }
+  if (!base) return null; // the engineering dashboard has project screens only
+  if (n.deal_id) return `${base}/deals/${n.deal_id}`;
+  if (/grievance/.test(n.type || "")) return `${base}/grievance`;
+  if (/contact/.test(n.type || "")) return `${base}/contacts`;
+  if (/partner|company/.test(n.type || "")) return `${base}/partnership`;
   return null;
 }

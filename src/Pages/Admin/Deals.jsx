@@ -39,7 +39,7 @@ export default function Deals() {
   const { sorted, sort, toggle } = useSort(list.rows, SORTS, { key: "created_at", direction: "desc" });
 
   return (
-    <div className="ad-page">
+    <div className="ad-page fit-page">
       <PageHead icon={BadgeIndianRupee} title="Deals" text="Every enquiry from first request to purchase order.">
         {can("createDeal") && <button type="button" className="ad-brass" onClick={() => setAdding(true)}><Plus size={17} /> Add deal</button>}
       </PageHead>

@@ -4,7 +4,7 @@
 // The token is read from #token=… or ?token=… (whichever the email link uses) and removed from the URL.
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, CheckCircle2, Eye, EyeOff, Lock, TimerOff } from "lucide-react";
+import { ArrowRight, CheckCircle2, Lock, TimerOff } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { resetPassword } from "../../Services/authApi";
@@ -14,7 +14,9 @@ import {
   FieldMessage,
   FormHeader,
   GhostButton,
+  IconBadge,
   PasswordMeter,
+  PasswordToggle,
   PrimaryButton,
 } from "../../Components/Auth/AuthUI";
 import { EASE, fadeUp } from "../../Components/Auth/authMotion";
@@ -79,9 +81,9 @@ const ResetPassword = () => {
       <FormHeader title={headings[stage][0]} subtitle={headings[stage][1]} />
 
       <AnimatePresence mode="wait" initial={false}>
-        <motion.div key={stage} variants={viewVariants} initial="hidden" animate="show" exit="exit" className="tw-space-y-4">
+        <motion.div key={stage} variants={viewVariants} initial="hidden" animate="show" exit="exit" className="tw-space-y-5">
           {stage === "form" && (
-            <form onSubmit={handleSubmit} noValidate className="tw-space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="tw-space-y-5">
               <motion.div variants={fadeUp}>
                 <AuthAlert message={error} />
               </motion.div>
@@ -103,16 +105,7 @@ const ResetPassword = () => {
                   onBlur={() => setTouched((t) => ({ ...t, password: true }))}
                   error={pwError}
                   required
-                  right={
-                    <button
-                      type="button"
-                      onClick={() => setShowPw((s) => !s)}
-                      aria-label={showPw ? "Hide password" : "Show password"}
-                      className="tw-flex tw-h-8 tw-w-8 tw-items-center tw-justify-center tw-rounded-md tw-text-slate-400 hover:tw-bg-slate-100 hover:tw-text-slate-700"
-                    >
-                      {showPw ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  }
+                  right={<PasswordToggle visible={showPw} onToggle={() => setShowPw((v) => !v)} />}
                 />
                 <PasswordMeter password={password} />
               </motion.div>
@@ -144,16 +137,9 @@ const ResetPassword = () => {
 
           {stage === "success" && (
             <>
-              <motion.div variants={fadeUp} className="tw-flex tw-flex-col tw-items-center tw-text-center">
-                <motion.div
-                  initial={{ scale: 0.5, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: "spring", stiffness: 380, damping: 18, delay: 0.1 }}
-                  className="tw-mb-3 tw-flex tw-h-16 tw-w-16 tw-items-center tw-justify-center tw-rounded-full tw-bg-emerald-50 tw-text-emerald-500"
-                >
-                  <CheckCircle2 size={32} />
-                </motion.div>
-                <p className="tw-text-sm tw-leading-relaxed tw-text-slate-600">
+              <motion.div variants={fadeUp}>
+                <IconBadge icon={CheckCircle2} tone="is-ok" />
+                <p className="au-note">
                   Your password has been reset and you've been signed out everywhere. Sign in with your new password.
                 </p>
               </motion.div>
@@ -167,15 +153,11 @@ const ResetPassword = () => {
 
           {stage === "expired" && (
             <>
-              <motion.div variants={fadeUp} className="tw-flex tw-justify-center">
-                <div className="tw-flex tw-h-14 tw-w-14 tw-items-center tw-justify-center tw-rounded-full tw-bg-amber-50 tw-text-amber-500">
-                  <TimerOff size={26} />
-                </div>
-              </motion.div>
+              <IconBadge icon={TimerOff} tone="is-warn" />
               <motion.div variants={fadeUp}>
                 <AuthAlert message={error} />
               </motion.div>
-              <motion.p variants={fadeUp} className="tw-text-center tw-text-sm tw-text-slate-500">
+              <motion.p variants={fadeUp} className="au-note">
                 Reset links work for 30 minutes and only once. Request a new one to continue.
               </motion.p>
               <motion.div variants={fadeUp} className="tw-grid tw-grid-cols-1 tw-gap-3 sm:tw-grid-cols-[1.4fr_1fr]">
@@ -192,8 +174,8 @@ const ResetPassword = () => {
       </AnimatePresence>
 
       {stage === "form" && (
-        <p className="tw-mt-5 tw-text-center tw-text-sm tw-text-slate-500">
-          <Link to="/auth/signin" className="tw-font-semibold tw-text-[#0072ff] hover:tw-text-[#005fd6] hover:tw-underline">
+        <p className="au-below">
+          <Link to="/auth/signin" className="au-link">
             Back to sign in
           </Link>
         </p>

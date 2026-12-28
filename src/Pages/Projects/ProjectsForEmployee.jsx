@@ -1,3 +1,4 @@
+import PageBar from "../../Components/Shared/PageBar";
 import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useRecoilState } from "recoil";
@@ -126,15 +127,8 @@ const ProjectsForEmployee = () => {
 
     return (
         <div className="tw-flex tw-h-full tw-flex-col">
-            <div className="pj-page tw-mx-auto tw-w-full tw-max-w-7xl">
-                <div className="page-hero">
-                    <span className="ph-tile"><FolderKanban size={22} /></span>
-                    <div className="ph-titles">
-                        <span className="ph-eyebrow">Workspace</span>
-                        <h1>Projects</h1>
-                        <span className="ph-sub">Track every project, its partner and how far along it is</span>
-                    </div>
-                </div>
+            <div className="pj-page fit-page tw-mx-auto tw-w-full tw-max-w-7xl">
+                <PageBar icon={FolderKanban} title="Projects" text="Track every project, its partner and how far along it is" />
 
                 <StatGrid compact>
                     <StatCard compact index={0} icon={FolderKanban} label="Total projects" value={meta?.total_count ?? projects.length} tone="brand" />

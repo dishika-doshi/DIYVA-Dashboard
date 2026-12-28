@@ -1,8 +1,8 @@
+import PageBar from "../../Components/Shared/PageBar";
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
-    ChevronLeft,
     ChevronDown,
     ChevronUp,
     Loader2,
@@ -309,30 +309,11 @@ const DESPage = () => {
     const isEstimated = desData?.is_primary_estimated;
 
     return (
-        <div className="tw-min-h-screen tw-bg-gray-50">
-            {/* Header */}
-            <div className="tw-sticky tw-top-0 tw-z-10 tw-bg-white tw-border-b tw-border-gray-200 tw-px-4 tw-py-3">
-                <div className="tw-max-w-[95%] tw-mx-auto tw-flex tw-items-center tw-justify-between">
-                    <div className="tw-flex tw-items-center tw-gap-3">
-                        <button
-                            onClick={() => navigate(-1)}
-                            className="tw-p-1.5 tw-rounded-md hover:tw-bg-gray-100 tw-transition-colors"
-                        >
-                            <ChevronLeft size={18} className="tw-text-gray-600" />
-                        </button>
-                        <div>
-                            <h1 className="tw-text-lg tw-font-bold tw-text-gray-900">Design Estimation Sheet</h1>
-                            <p className="tw-text-xs tw-text-gray-500">Run ID: {desRunId?.slice(0, 16)}...</p>
-                        </div>
-                    </div>
-                    <div className="tw-flex tw-items-center tw-gap-2">
+        <div className="fit-page">
+            <PageBar icon={Weight} title="Design Estimation Sheet" text={`Run ID: ${desRunId?.slice(0, 12)}...`} onBack={() => navigate(-1)}>
                         <button
                             onClick={() => setShowOverrides(!showOverrides)}
-                            className={`tw-flex tw-items-center tw-gap-1.5 tw-px-3 tw-py-1.5 tw-rounded-md tw-text-xs tw-font-medium tw-transition-colors ${
-                                showOverrides
-                                    ? "tw-bg-blue-600 tw-text-white"
-                                    : "tw-bg-blue-50 tw-text-blue-700 hover:tw-bg-blue-100"
-                            }`}
+                            className="ad-glass" aria-pressed={showOverrides}
                         >
                             <Settings size={14} />
                             Overrides
@@ -340,11 +321,7 @@ const DESPage = () => {
                         <button
                             onClick={handleRecalculate}
                             disabled={recalculateLoading}
-                            className={`tw-inline-flex tw-items-center tw-gap-2 tw-px-3 tw-py-1.5 tw-rounded-md tw-text-xs tw-font-medium tw-transition-colors ${
-                                recalculateLoading
-                                    ? "tw-bg-blue-400 tw-text-white tw-cursor-wait"
-                                    : "tw-bg-blue-600 hover:tw-bg-blue-700 tw-text-white"
-                            }`}
+                            className="ad-brass"
                         >
                             {recalculateLoading ? (
                                 <>
@@ -358,9 +335,8 @@ const DESPage = () => {
                                 </>
                             )}
                         </button>
-                    </div>
-                </div>
-            </div>
+            </PageBar>
+            <div className="fit-scroll">
 
             <div className="tw-max-w-[95%] tw-mx-auto tw-p-4 tw-space-y-4">
                 {/* Estimated badge */}
@@ -519,6 +495,7 @@ const DESPage = () => {
                         </div>
                     </div>
                 )}
+            </div>
             </div>
         </div>
     );

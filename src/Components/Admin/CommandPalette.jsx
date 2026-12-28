@@ -4,16 +4,13 @@ import { motion } from "framer-motion";
 import { useRecoilValue } from "recoil";
 import { BadgeIndianRupee, FolderKanban, Loader2, Search } from "lucide-react";
 import { DialogLayer } from "./AdminUI";
-import { ADMIN_HOME, ADMIN_NAV, getAdminRoutes } from "../../Config/adminRoutes";
 import { userAccountState, userPermissionsState, userRoleState } from "../../State/User";
 import { useAsync, useCan, useDebounced } from "../../hooks/useAdminData";
 import { listDeals, stageLabel } from "../../Services/dealsApi";
 import { listProjects } from "../../Services/stepsApi";
 
-const PAGES = ADMIN_NAV.flatMap((s) => s.items);
-
 /** Search button in the top bar. Ctrl+K opens it anywhere: jump to a screen, a deal or a project. */
-export default function CommandPalette() {
+export default function CommandPalette({ area }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -33,13 +30,13 @@ export default function CommandPalette() {
     <>
       <button type="button" className="ad-find" aria-label="Search" aria-keyshortcuts="Control+K" onClick={() => setOpen(true)}><Search size={17} /><span>Search</span><kbd>Ctrl K</kbd></button>
       <DialogLayer open={open} onClose={() => setOpen(false)}>
-        {(ref) => <Palette boxRef={ref} onClose={() => setOpen(false)} />}
+        {(ref) => <Palette area={area} boxRef={ref} onClose={() => setOpen(false)} />}
       </DialogLayer>
     </>
   );
 }
 
-function Palette({ boxRef, onClose }) {
+function Palette({ area, boxRef, onClose }) {
   const id = useId();
   const navigate = useNavigate();
   const can = useCan();
@@ -49,7 +46,7 @@ function Palette({ boxRef, onClose }) {
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState(0);
   const term = useDebounced(query.trim(), 250);
-  const seesDeals = can("viewDeal");
+  const seesDeals = Boolean(area.base) && can("viewDeal"); // deals are admin screens
 
   const found = useAsync(async () => {
     if (term.length < 2) return null;
@@ -59,14 +56,14 @@ function Palette({ boxRef, onClose }) {
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const allowed = new Set(getAdminRoutes(account, role, permissions).map((r) => r.path));
+    const allowed = new Set(area.routes(account, role, permissions).map((r) => r.path));
     const hits = q.length >= 2 ? found.data : null;
     return [
-      { label: "Go to", items: PAGES.filter((p) => allowed.has(p.path) && p.label.toLowerCase().includes(q)).map((p) => ({ key: p.id, icon: p.icon, label: p.label, to: p.path })) },
-      { label: "Projects", items: (hits?.projects || []).map((p) => ({ key: p.project_id, icon: FolderKanban, label: p.project_name, sub: p.client_company_name, to: `${ADMIN_HOME}/projects/${p.project_id}` })) },
-      { label: "Deals", items: (hits?.deals || []).map((d) => ({ key: d.deal_id, icon: BadgeIndianRupee, label: d.deal_name, sub: stageLabel(d), to: `${ADMIN_HOME}/deals/${d.deal_id}` })) },
+      { label: "Go to", items: area.sections.flatMap((s) => s.items).filter((p) => allowed.has(p.path) && p.label.toLowerCase().includes(q)).map((p) => ({ key: p.id, icon: p.icon, label: p.label, to: p.path })) },
+      { label: "Projects", items: (hits?.projects || []).map((p) => ({ key: p.project_id, icon: FolderKanban, label: p.project_name, sub: p.client_company_name, to: `${area.base}/projects/${p.project_id}` })) },
+      { label: "Deals", items: (hits?.deals || []).map((d) => ({ key: d.deal_id, icon: BadgeIndianRupee, label: d.deal_name, sub: stageLabel(d), to: `${area.base}/deals/${d.deal_id}` })) },
     ].filter((g) => g.items.length);
-  }, [query, found.data, account, role, permissions]);
+  }, [area, query, found.data, account, role, permissions]);
 
   const items = groups.flatMap((g) => g.items);
   const current = Math.min(picked, Math.max(0, items.length - 1));

@@ -6,7 +6,7 @@ import { animate, motion, useInView } from "framer-motion";
 export const EASE = [0.22, 1, 0.36, 1];
 export const prefersStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const LIT = ".ad-lit, .ad-panel, .ad-metric, .ad-card, .ad-company, .ad-head, .ad-hero";
+const LIT = ".ad-lit, .ad-panel, .ad-metric, .ad-card, .ad-company, .page-bar, .ad-hero";
 const TILTED = ".ad-metric, .ad-card, .ad-tilt";
 
 /** One listener for the whole admin area: surfaces light up under the pointer and cards lean towards it. */
@@ -21,8 +21,9 @@ export function usePointerLight() {
       raf = requestAnimationFrame(() => {
         if (!(e.target instanceof Element)) return;
         const lit = e.target.closest(LIT);
-        if (lit) {
-          const r = lit.getBoundingClientRect();
+        const r = lit?.getBoundingClientRect();
+        // Lighting a large panel means painting all of it on every move, so only its smaller neighbours light up.
+        if (lit && (r.width * r.height < 300000 || lit.matches(".ad-hero"))) {
           lit.style.setProperty("--mx", `${e.clientX - r.left}px`);
           lit.style.setProperty("--my", `${e.clientY - r.top}px`);
         }
@@ -30,9 +31,9 @@ export function usePointerLight() {
         if (card !== leaning) settle();
         if (!card) return;
         leaning = card;
-        const r = card.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width - 0.5;
-        const y = (e.clientY - r.top) / r.height - 0.5;
+        const box = card.getBoundingClientRect();
+        const x = (e.clientX - box.left) / box.width - 0.5;
+        const y = (e.clientY - box.top) / box.height - 0.5;
         card.style.setProperty("--ax", (-y).toFixed(3));
         card.style.setProperty("--ay", x.toFixed(3));
         card.style.setProperty("--lean", `${(Math.hypot(x, y) * 11).toFixed(2)}deg`);
