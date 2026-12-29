@@ -11,47 +11,13 @@ import {
 } from "../../Services/windApi";
 import { NUMBER_FIELDS } from "../../Services/windFields";
 import { fmtDate } from "./Bits";
+import WindCaseDiagram from "./WindCaseDiagram";
 import { CompassRose, CorridorMarkers, DirectionBadge } from "./EvidenceOverlay";
-import { describeCorridor, extractCorridor, projectCorridor } from "../../Utils/evidenceGeo";
+import { evidenceImages, field, isEmpty, isObj, label, readWindResult, show } from "../../Utils/windResult";
+import { compassLabel, describeCorridor, extractCorridor, projectCorridor } from "../../Utils/evidenceGeo";
 
 /* ---------------- helpers ---------------- */
 
-const lower = (s) => String(s).toLowerCase();
-const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const field = (obj, ...names) => {
-  if (!isObj(obj)) return undefined;
-  for (const name of names) {
-    const key = Object.keys(obj).find((candidate) => lower(candidate) === lower(name));
-    if (key !== undefined && !isEmpty(obj[key])) return obj[key];
-  }
-  return undefined;
-};
-
-/** First value stored under `key` anywhere in the response (case-insensitive, shallowest wins). */
-function find(tree, key) {
-  const k = lower(key);
-  const queue = [tree];
-  while (queue.length) {
-    const d = queue.shift();
-    if (Array.isArray(d)) { queue.push(...d.filter((x) => x && typeof x === "object")); continue; }
-    if (d && typeof d === "object") {
-      const hit = Object.keys(d).find((x) => lower(x) === k);
-      if (hit !== undefined && d[hit] !== null && d[hit] !== undefined) return d[hit];
-      queue.push(...Object.values(d).filter((x) => x && typeof x === "object"));
-    }
-  }
-  return undefined;
-}
-
-const round3 = (n) => Math.round(n * 1000) / 1000;
-const isEmpty = (v) => v === null || v === undefined || v === "";
-const show = (v, unit = "") => {
-  if (isEmpty(v)) return "Not provided";
-  if (typeof v === "boolean") return v ? "Yes" : "No";
-  if (typeof v === "number") return `${round3(v)}${unit ? ` ${unit}` : ""}`;
-  return `${v}${unit && !Number.isNaN(Number(v)) ? ` ${unit}` : ""}`;
-};
-const label = (k) => String(k).replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const confidenceTone = (c) => (c === "high" ? "dx-chip-ok" : c === "medium" ? "dx-chip-warn" : c ? "dx-chip-bad" : "");
 
 const downloadJson = (obj, name) => {
@@ -213,16 +179,35 @@ function Photo({ url: rawUrl, fallbackUrl, caption, geo, compass = false }) {
 
 /* ---------------- terrain ---------------- */
 
-function ProfileView({ prof, showEvidence = true }) {
+/** The satellite images of one wind direction. */
+function DirectionEvidence({ prof }) {
+  const { overview, tiles } = useMemo(() => evidenceImages(prof), [prof]);
+  const geo = useMemo(() => {
+    const corridor = extractCorridor(prof, overview);
+    return { corridor, info: describeCorridor(corridor, prof.wind_direction_deg) };
+  }, [prof, overview]);
+  const from = compassLabel(prof.wind_direction_deg ?? NaN);
+  return (
+    <section className="wx-evidence-dir">
+      <h5>{show(prof.wind_direction_deg)}&deg;{from && ` \u00B7 Wind from ${from}`}</h5>
+      <div className="wx-photos">
+        {overview && <Photo key={overview} url={overview} fallbackUrl={overviewTileFallback(overview, tiles)} geo={geo} compass caption="Evidence overview (S = start, E = end of the analysed corridor)" />}
+        {tiles.map((t, i) => (
+          <Photo key={`${t.url}-${i}`} url={t.url} compass caption={`Tile at ${show(t.distance_m)} m`} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** `evidence` lists the profiles whose satellite images are shown: every direction, whichever one is selected. */
+function ProfileView({ prof, evidence = [], loadCases }) {
   const ev = prof.evidence || {};
-  const overview = isObj(ev.overview) ? ev.overview.url : typeof ev.overview === "string" ? ev.overview : null;
-  const tiles = Array.isArray(ev.tiles) ? ev.tiles.filter((t) => t?.url) : [];
+  const pictured = evidence.filter((p) => { const { overview, tiles } = evidenceImages(p); return overview || tiles.length > 0; });
   const segs = Array.isArray(prof.terrain_segments) ? prof.terrain_segments : [];
   const cls = isObj(prof.classifications) ? prof.classifications : null;
   const clsRows = Array.isArray(cls?.classifications) ? cls.classifications : [];
   const oc = isObj(cls?.overview_classification) ? cls.overview_classification : null;
-  const corridor = useMemo(() => extractCorridor(prof, overview), [prof, overview]);
-  const geo = useMemo(() => ({ corridor, info: describeCorridor(corridor, prof.wind_direction_deg) }), [corridor, prof.wind_direction_deg]);
   const ocSegs = Array.isArray(oc?.segments) ? oc.segments : [];
   return (
     <div className="wx-stack">
@@ -257,15 +242,13 @@ function ProfileView({ prof, showEvidence = true }) {
           />
         </div>
       )}
-      {showEvidence && (overview || tiles.length > 0) && (
+      {(pictured.length > 0 || loadCases) && (
         <div>
           <h4 className="wx-sub">Satellite evidence</h4>
-          <div className="wx-photos">
-            {overview && <Photo key={overview} url={overview} fallbackUrl={overviewTileFallback(overview, tiles)} geo={geo} compass caption="Evidence overview (S = start, E = end of the analysed corridor)" />}
-            {tiles.map((t, i) => (
-              <Photo key={`${t.url}-${i}`} url={t.url} compass caption={`Tile at ${show(t.distance_m)} m`} />
-            ))}
+          <div className="wx-evidence">
+            {pictured.map((p, i) => <DirectionEvidence key={i} prof={p} />)}
           </div>
+          <WindCaseDiagram block={loadCases} />
         </div>
       )}
       {cls && (
@@ -295,7 +278,7 @@ function ProfileView({ prof, showEvidence = true }) {
   );
 }
 
-function TerrainAnalysis({ profiles }) {
+function TerrainAnalysis({ profiles, loadCases }) {
   const [idx, setIdx] = useState(0);
   const needsReview = profiles.some((p) => p.confidence && p.confidence !== "high");
   const cur = profiles[Math.min(idx, profiles.length - 1)];
@@ -318,7 +301,7 @@ function TerrainAnalysis({ profiles }) {
           ))}
         </div>
       )}
-      <ProfileView prof={cur} />
+      <ProfileView prof={cur} evidence={profiles} loadCases={loadCases} />
     </Card>
   );
 }
@@ -360,25 +343,7 @@ export default function WindResultsPage() {
     listWindApiRuns().then((runs) => setRun(runs.find((item) => item.run_id === runId) || null)).catch(() => {});
   }, [run, runId]);
 
-  const view = useMemo(() => {
-    if (!data) return null;
-    const ri = find(data, "resolved_inputs") || {};
-    const wr = find(data, "wind_results") || {};
-    const profilesRaw = find(data, "terrain_profiles");
-    const single = find(data, "terrain_profile");
-    const profiles = (Array.isArray(profilesRaw) && profilesRaw.length ? profilesRaw : single ? [single] : []).filter(isObj);
-    const prov = find(data, "provenance") || {};
-    return {
-      ri, wr, profiles, prov,
-      pc: find(data, "pressure_coefficients"),
-      mf: find(data, "member_forces"),
-      s3: find(data, "staad_3d"),
-      s2: find(data, "staad_2d"),
-      review: find(data, "engineering_review_required"),
-      scope: find(data, "scope"),
-      status: find(data, "status") || "completed",
-    };
-  }, [data]);
+  const view = useMemo(() => (data ? readWindResult(data) : null), [data]);
 
   const copyJson = async () => {
     try { await navigator.clipboard.writeText(JSON.stringify(data, null, 2)); toast.success("Results copied."); } catch { toast.error("Could not copy."); }
@@ -395,7 +360,8 @@ export default function WindResultsPage() {
           ])
         : [];
       const { downloadWindPdf } = await import("../../Utils/windPdf");
-      await downloadWindPdf({ result: data, inputs, location: run?.inputs?.location_description || run?.location_description || run?.location || "", runId });
+      const { images, missing } = await downloadWindPdf({ result: data, inputs, location: run?.inputs?.location_description || run?.location_description || run?.location || "", runId });
+      if (missing) toast.warn(`The PDF is saved, but ${missing} of ${images} satellite images could not be loaded.`);
     } catch (err) {
       console.error("Wind PDF export failed:", err);
       toast.error("Could not create the PDF.");
@@ -524,7 +490,7 @@ export default function WindResultsPage() {
               ]} />
               {ri.terrain_description && <p className="wx-note">{String(ri.terrain_description)}</p>}
               <h4 className="wx-sub"><MapPin size={14} /> Governing directional profile</h4>
-              <ProfileView prof={gov} showEvidence={false} />
+              <ProfileView prof={gov} />
               {profiles.length > 1 && (
                 <p className="wx-foot">{profiles.length} directional profiles available. Use the Terrain Analysis card below to inspect each direction.</p>
               )}
@@ -533,7 +499,7 @@ export default function WindResultsPage() {
         </Card>
 
         {/* Terrain analysis */}
-        {profiles.length > 0 && <TerrainAnalysis profiles={profiles} />}
+        {profiles.length > 0 && <TerrainAnalysis profiles={profiles} loadCases={view.loadCases} />}
 
         {/* Wind results */}
         <Card title="Wind Results" icon={Wind}>

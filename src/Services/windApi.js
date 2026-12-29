@@ -407,7 +407,7 @@ const isWindApiUrl = (abs) => {
 
 async function fetchImageBlob(abs, extraHeaders = {}) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
+  const timer = setTimeout(() => ctrl.abort(), 20000); // a tile takes 1-2 s; a stalled request is retried
   try {
     const res = await fetch(abs, { headers: { ...ngrokHeader(), ...authHeader(), ...extraHeaders }, signal: ctrl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

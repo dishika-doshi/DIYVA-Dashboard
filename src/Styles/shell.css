@@ -448,7 +448,26 @@ html.dark .page-bar { background: radial-gradient(420px circle at var(--mx, 82%)
 .wx-tabs button.is-on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .wx-tabs button i { position: absolute; top: 4px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
+/* Wind load cases on the frame (WindCaseDiagram.jsx) */
+.wl { --wl-in: #2563b8; --wl-out: #c2491d; margin: 18px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+html.dark .wl { --wl-in: #6ea8f2; --wl-out: #f08a5d; }
+.wl h5 { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--text); }
+.wl-scroll { overflow-x: auto; border-radius: 12px; background: var(--surface-2); }
+.wl-svg { display: block; width: 100%; min-width: 620px; max-width: 980px; height: auto; margin: 0 auto; }
+.wl-in { --wl: var(--wl-in); } .wl-out { --wl: var(--wl-out); }
+.wl-svg :is(line, circle, polyline) { fill: none; stroke: var(--wl); stroke-width: 1.75; stroke-linejoin: round; } .wl-svg polygon { fill: var(--wl); }
+.wl-svg .wl-fill { fill: var(--surface); } .wl-svg .wl-frame { stroke: var(--text); stroke-width: 4; } .wl-svg .wl-node { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
+.wl-svg .wl-ground { stroke: var(--line-strong); stroke-width: 2; } .wl-svg .wl-dim { stroke: var(--text-3); stroke-width: 1; }
+.wl-wind { --wl: var(--text); } .wl-svg .wl-wind { stroke-width: 2.5; }
+.wl-value { fill: var(--text); font-size: 15px; font-weight: 700; } .wl-small { fill: var(--text-2); font-size: 12.5px; font-weight: 500; }
+.wl figcaption { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 14px; font-size: 12.5px; color: var(--text-2); }
+.wl-key { display: inline-flex; align-items: center; gap: 7px; } .wl-key i { width: 14px; height: 4px; border-radius: 2px; background: var(--wl); }
+.wl-table caption { padding: 0 0 8px; text-align: left; font-size: 12.5px; font-weight: 600; color: var(--text-2); } .wl-table th { text-align: left; } .wl-table :is(th, td):not(:first-child, :last-child) { text-align: right; font-variant-numeric: tabular-nums; }
+
 .wx-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.wx-evidence { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 20px 24px; }
+.wx-evidence h5 { margin: 0 0 8px; font-size: 13.5px; font-weight: 700; color: var(--text); }
+.wx-evidence .wx-photos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
 .wx-photo { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .wx-photo figcaption { font-size: 12px; color: var(--text-3); }
 .wx-photo-btn { position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; background: var(--surface-3); cursor: zoom-in; }

@@ -239,6 +239,10 @@ export const someApiCall = async (arg, token) => {
 - One service per domain on `Services/adminClient.js`, which throws errors carrying `status`.
 - Every same-origin `/api/v1` call is answered by the browser mock (`Mock/mockServer.js`, `Mock/adminMock.js`).
 - `/admin/leads/:source` (contact-form, blog-query, whatsapp) shares `Components/Admin/LeadParts.jsx` and `Styles/leads.css`.
+- `Pages/Engineering/WindCaseDiagram.jsx` draws `wind_load_cases` on the frame, inside the "Satellite evidence" block of the wind
+  result only. Reading and geometry are in `Utils/windCases.js`; every list of cases with `surfaces` is picked up.
+- `Utils/windPdf.js` follows `WindResultsPage.jsx` section by section and shares `Utils/windResult.js` and the drawing in
+  `windCases.js` with it. When a section changes on the page, change it in the PDF too.
 - `PROPOSED ENDPOINTS` in `Services/stepsApi.js` (step status, tasks, comments) and `Services/leadsApi.js` (all leads) don't
   exist on the backend yet.
 
