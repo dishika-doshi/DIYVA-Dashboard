@@ -11,10 +11,9 @@ export const env = {
   // schema has no matching route. Engineering calculations use the
   // two backend origins below; sign-in uses the Auth Service.
   apiBaseUrl: TEST_MODE ? clean(import.meta.env.VITE_API_BASE_URL) || "/api/v1" : "/api/v1",
-  // Same-origin path that vite.config.js / vercel.json proxy to VITE_AUTH_API_BASE_URL. The Auth
-  // Service's SameSite cookies need this. Set VITE_AUTH_DIRECT=true only when the app and the
-  // service share a site (for example dashboard.diyprefab.com and auth.diyprefab.com).
-  authBaseUrl: TEST_MODE || import.meta.env.VITE_AUTH_DIRECT === "true" ? configuredAuthUrl : "/auth-api",
+  // Auth requests go straight to the configured Auth Service so the browser's Network panel
+  // shows its real URL. The service must allow the dashboard origin and support credentialed CORS.
+  authBaseUrl: configuredAuthUrl || "/auth-api",
   socketUrl: TEST_MODE ? clean(import.meta.env.VITE_SOCKET_URL) : "",
   fileServerUrl: TEST_MODE ? (import.meta.env.VITE_FILE_SERVER_URL || "").trim() : "",
   // Wind has its own backend; every other engineering call (purlin/girt) uses the main one.
