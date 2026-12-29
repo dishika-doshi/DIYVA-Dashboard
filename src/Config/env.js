@@ -10,9 +10,9 @@ export const env = {
   // schema has no matching route. Engineering calculations use the
   // two backend origins below; sign-in uses the Auth Service.
   apiBaseUrl: TEST_MODE ? clean(import.meta.env.VITE_API_BASE_URL) || "/api/v1" : "/api/v1",
-  // Auth requests go straight to the configured Auth Service so the browser's Network panel
-  // shows its real URL. The service must allow the dashboard origin and support credentialed CORS.
-  authBaseUrl: "https://148-113-35-251.sslip.io",
+  // Keep auth same-origin so its SameSite=Lax CSRF and session cookies work in browsers.
+  // Vite and Vercel forward this path to https://148-113-35-251.sslip.io.
+  authBaseUrl: TEST_MODE ? clean(import.meta.env.VITE_AUTH_API_BASE_URL) : "/auth-api",
   socketUrl: TEST_MODE ? clean(import.meta.env.VITE_SOCKET_URL) : "",
   fileServerUrl: TEST_MODE ? (import.meta.env.VITE_FILE_SERVER_URL || "").trim() : "",
   // Wind has its own backend; every other engineering call (purlin/girt) uses the main one.

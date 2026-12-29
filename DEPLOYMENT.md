@@ -21,11 +21,10 @@ Auth Service at `https://148-113-35-251.sslip.io` (API reference: `/docs`).
 
 ## 2. Auth service requirements
 
-- The browser calls the Auth Service directly at `VITE_AUTH_API_BASE_URL` (for example,
-  `https://148-113-35-251.sslip.io/v1/auth/login`). The service must allow each dashboard origin
-  and return credentialed CORS headers. Because the dashboard and this Auth Service are on
-  different sites, cookie-based login also requires cross-site cookies (`SameSite=None; Secure`)
-  and a browser that permits them. When the Auth Service moves, update `VITE_AUTH_API_BASE_URL`.
+- The browser calls `/auth-api/*` on the dashboard's own origin; Vite and Vercel forward it to
+  `VITE_AUTH_API_BASE_URL` with the prefix removed. This keeps the Auth Service's `SameSite=Lax`
+  CSRF and session cookies first-party in the browser. The service must allow each dashboard origin.
+  When the Auth Service moves, update `VITE_AUTH_API_BASE_URL` and `vercel.json`.
 - **The dashboard's origin must be in the service's `allowed_origins`.** Otherwise login, refresh and
   logout answer 400 `request_rejected`. On 2026-12-22 `http://localhost:3000` was accepted (the dev
   port), while `http://localhost:5173` and `https://dashboard.diyprefab.com` were not.
