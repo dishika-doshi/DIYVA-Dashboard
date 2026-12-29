@@ -16,11 +16,11 @@ const isMockApiUrl = (value) => {
   }
 };
 
-// Mock mode blocks cross-origin requests, except to the configured DIY Wind API.
+// Mock mode blocks cross-origin requests, except to the configured wind and engineering backends.
 const isAllowedExternal = (value) => {
-  if (!env.windApiUrl) return false;
   try {
-    return new URL(value, window.location.href).origin === new URL(env.windApiUrl).origin;
+    const { origin } = new URL(value, window.location.href);
+    return [env.windApiUrl, env.engineeringApiUrl].some((base) => base && new URL(base).origin === origin);
   } catch {
     return false;
   }

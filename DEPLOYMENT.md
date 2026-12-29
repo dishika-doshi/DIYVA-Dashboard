@@ -10,7 +10,7 @@ environment or in `.env.production`. Missing required values make the app show a
 |---|---|---|
 | `VITE_API_BASE_URL` | yes | Backend API, including `/api/v1` |
 | `VITE_AUTH_API_BASE_URL` | yes | Auth Service origin that `/auth-api` is proxied to |
-| `VITE_WIND_API_URL` | yes | Backend origin used for wind and purlin/girt calculations |
+| `VITE_WIND_API_URL` | yes | Backend origin used for wind calculations only; purlin/girt uses `VITE_API_BASE_URL` |
 | `VITE_SOCKET_URL` | recommended | Socket.IO server for live extraction/calculation updates |
 | `VITE_FILE_SERVER_URL` | recommended | Public base URL of uploaded files (keep trailing `/`) |
 | `VITE_GOOGLE_SIGN_IN` | optional | `true` switches the Google buttons on. Needs the route in section 2 |

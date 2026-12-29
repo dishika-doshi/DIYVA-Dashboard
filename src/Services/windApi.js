@@ -55,7 +55,9 @@ export const saveTerrainOverride = async (
 
 export const windApiConfigured = () => !!env.windApiUrl;
 
-const apiUrl = (path) => `${env.windApiUrl}/api/v1${path}`;
+// Wind runs on its own backend; purlin/girt calls go to the main one.
+const baseFor = (path) => (path.startsWith("/wind/") ? env.windApiUrl : env.engineeringApiUrl);
+const apiUrl = (path) => `${baseFor(path)}/api/v1${path}`;
 
 const authHeader = () => {
   const token = env.windApiToken || localStorage.getItem("token") || "";
@@ -149,8 +151,8 @@ const inflight = new Map();
 
 /** FastAPI 422 -> Error with `.fieldErrors` ({ field: message }); other failures -> plain Error. */
 async function apiRequest(path, init = {}) {
-  if (!env.windApiUrl) {
-    throw new Error("The engineering API is not configured. Set VITE_WIND_API_URL and restart the dev server.");
+  if (!baseFor(path)) {
+    throw new Error("The engineering API is not configured. Set VITE_WIND_API_URL and VITE_API_BASE_URL, then restart the dev server.");
   }
   const method = String(init.method || "GET").toUpperCase();
   if (method !== "GET") return requestOnce(path, init, method);
